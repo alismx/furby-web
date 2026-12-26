@@ -44,6 +44,15 @@ PORCUPINE_KEYWORD = os.getenv("PORCUPINE_KEYWORD", "alexa")  # Palavra padrão e
 # Configurações da OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_ENABLED = os.getenv("OPENAI_ENABLED", "false").lower() == "true"
+# OpenAI-compatible endpoint and models. Point at any base URL that serves
+# /chat/completions and /audio/transcriptions; defaults keep OpenAI proper.
+INFER_BASE_URL = os.getenv("INFER_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/") or "https://api.openai.com/v1"
+INFER_MODEL = os.getenv("INFER_MODEL", "").strip() or "gpt-4o-mini"
+STT_MODEL = os.getenv("STT_MODEL", "").strip() or "whisper-1"
+# Some self-hosted servers emit hidden reasoning tokens that eat a small
+# max_tokens budget before any visible text. Set true to ask the server to
+# skip reasoning. Unknown servers ignore extra body fields harmlessly.
+INFER_NO_THINKING = os.getenv("INFER_NO_THINKING", "false").lower() == "true"
 CONVERSATION_TIMEOUT = int(os.getenv("CONVERSATION_TIMEOUT", "5"))  # segundos para gravar após wake word
 OPENAI_MAX_FOLLOWUPS = int(os.getenv("OPENAI_MAX_FOLLOWUPS", "2"))  # número de perguntas extras sem wake word
 
@@ -213,9 +222,9 @@ class ConversationManager:
             LOG.add("[openai] 📝 Transcrevendo áudio via /audio/transcriptions ...")
             with open(audio_filename, "rb") as audio_file:
                 files = {"file": ("audio.wav", audio_file, "audio/wav")}
-                data = {"model": "whisper-1", "response_format": "json"}
+                data = {"model": STT_MODEL, "response_format": "json"}
                 resp = requests.post(
-                    "https://api.openai.com/v1/audio/transcriptions",
+                    f"{INFER_BASE_URL}/audio/transcriptions",
                     headers=headers_auth,
                     data=data,
                     files=files,
@@ -239,7 +248,7 @@ class ConversationManager:
             
             LOG.add("[openai] 🤔 Gerando resposta via /chat/completions ...")
             chat_payload = {
-    "model": "gpt-4o-mini",
+    "model": INFER_MODEL,
     "messages": [
         {
             "role": "system",
@@ -263,8 +272,10 @@ class ConversationManager:
     "temperature": 0.7, # Lowered slightly to reduce randomness/craziness
     "max_tokens": 50
 }
+            if INFER_NO_THINKING:
+                chat_payload["chat_template_kwargs"] = {"enable_thinking": False}
             resp = requests.post(
-                "https://api.openai.com/v1/chat/completions",
+                f"{INFER_BASE_URL}/chat/completions",
                 headers=headers_json,
                 json=chat_payload,
                 timeout=90
