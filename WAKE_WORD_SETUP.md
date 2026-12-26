@@ -1,47 +1,47 @@
-# Configuração do Wake Word Detection (Porcupine)
+# Wake Word Detection Setup (Porcupine)
 
-Este guia explica como configurar o detector de wake word para disparar ações aleatórias no Furby quando você falar uma palavra-chave.
+This guide explains how to set up the wake word detector to fire random actions on the Furby when you say a wake word.
 
-## 📋 Pré-requisitos
+## 📋 Prerequisites
 
-1. **Conta Picovoice** (gratuita)
+1. **Picovoice account** (free)
 2. **Python 3.7+**
-3. **Microfone funcionando**
+3. **Working microphone**
 
-## 🚀 Passo a Passo
+## 🚀 Step by Step
 
-### 1. Instalar Dependências
+### 1. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. Obter Access Key do Picovoice
+### 2. Get the Picovoice Access Key
 
-1. Acesse: https://console.picovoice.ai/
-2. Crie uma conta gratuita (ou faça login)
-3. Vá em **"Access Keys"** no menu lateral
-4. Clique em **"Create Access Key"**
-5. Copie a chave gerada
+1. Go to: https://console.picovoice.ai/
+2. Create a free account (or log in)
+3. Go to **"Access Keys"** in the sidebar menu
+4. Click **"Create Access Key"**
+5. Copy the generated key
 
-### 3. Configurar Variáveis de Ambiente
+### 3. Configure Environment Variables
 
-Crie um arquivo `.env` na raiz do projeto (se ainda não existir) e adicione:
+Create a `.env` file in the project root (if it does not exist yet) and add:
 
 ```env
-# Habilitar detector de wake word
+# Enable the wake word detector
 PORCUPINE_ENABLED=true
 
-# Sua access key do Picovoice
-PORCUPINE_ACCESS_KEY=sua_chave_aqui
+# Your Picovoice access key
+PORCUPINE_ACCESS_KEY=your_key_here
 
-# Palavra-chave para detecção (padrão: alexa)
+# Wake word for detection (default: alexa)
 PORCUPINE_KEYWORD=alexa
 ```
 
-### 4. Palavras-chave Disponíveis (Built-in)
+### 4. Available Built-in Wake Words
 
-O Porcupine vem com estas palavras pré-treinadas:
+Porcupine comes with these pre-trained words:
 
 - `alexa`
 - `americano`
@@ -58,74 +58,74 @@ O Porcupine vem com estas palavras pré-treinadas:
 - `porcupine`
 - `terminator`
 
-**Nota:** Por padrão, usamos `alexa` porque "aleatório" requer um modelo customizado.
+**Note:** By default we use `alexa` because "aleatório" requires a custom model.
 
-### 5. Usar Palavra Customizada "aleatório" (Avançado)
+### 5. Use a Custom Wake Word (Advanced)
 
-Para usar "aleatório" ou qualquer palavra em português:
+To use a custom word such as "aleatório" or any word in another language:
 
-#### Opção A: Treinar Modelo Customizado (Recomendado)
+#### Option A: Train a Custom Model (Recommended)
 
-1. Acesse: https://console.picovoice.ai/
-2. Vá em **"Wake Words"** → **"Train Custom Wake Word"**
-3. Digite **"aleatório"** e configure:
+1. Go to: https://console.picovoice.ai/
+2. Go to **"Wake Words"** → **"Train Custom Wake Word"**
+3. Type your word (e.g. **"aleatório"**) and configure:
    - Language: Portuguese (BR)
-   - Plataforma: macOS / Linux / Windows (conforme seu sistema)
-4. Clique em **"Train"** e aguarde
-5. Baixe o arquivo `.ppn` gerado
-6. Salve na pasta do projeto como `aleatorio.ppn`
+   - Platform: macOS / Linux / Windows (match your system)
+4. Click **"Train"** and wait
+5. Download the generated `.ppn` file
+6. Save it in the project folder as `aleatorio.ppn`
 
-7. Modifique o código em `app.py`:
+7. Modify the code in `app.py`:
 
 ```python
-# Linha ~103, dentro de _run_detector:
+# Line ~103, inside _run_detector:
 self.porcupine = pvporcupine.create(
     access_key=PORCUPINE_ACCESS_KEY,
-    keyword_paths=['aleatorio.ppn']  # Usar arquivo customizado ao invés de keywords
+    keyword_paths=['aleatorio.ppn']  # Use a custom file instead of keywords
 )
 ```
 
-#### Opção B: Usar Palavra Built-in (Mais Fácil)
+#### Option B: Use a Built-in Word (Easier)
 
-Simplesmente use uma das palavras built-in listadas acima. Por exemplo:
+Simply use one of the built-in words listed above. For example:
 
 ```env
 PORCUPINE_KEYWORD=jarvis
 ```
 
-Então fale "Jarvis" para disparar ações aleatórias.
+Then say "Jarvis" to fire random actions.
 
-### 6. Iniciar o Detector
+### 6. Start the Detector
 
-Existem duas formas:
+Two ways:
 
-#### Via Interface Web:
-1. Execute o servidor: `python app.py` ou `uvicorn app:app`
-2. Acesse: http://localhost:8000
-3. Vá até a seção **"5) Random Action & Wake Word"**
-4. Clique em **"▶ Iniciar"**
-5. Fale a palavra-chave configurada!
+#### Via the Web Interface:
+1. Run the server: `python app.py` or `uvicorn app:app`
+2. Open: http://localhost:8000
+3. Go to the **"5) Random Action & Wake Word"** section
+4. Click **"▶ Start"**
+5. Say the configured wake word!
 
 #### Via API:
 ```bash
 curl -X POST http://localhost:8000/api/wake-word/start
 ```
 
-## 🎯 Como Usar
+## 🎯 How to Use
 
-1. **Conecte-se ao Furby** (seção 1 da interface)
-2. **Inicie o detector** (seção 5)
-3. **Fale a palavra-chave** (ex: "Alexa")
-4. O Furby executará uma ação aleatória! 🎲
+1. **Connect to the Furby** (section 1 of the interface)
+2. **Start the detector** (section 5)
+3. **Say the wake word** (e.g. "Alexa")
+4. The Furby will perform a random action! 🎲
 
-## 🔧 Solução de Problemas
+## 🔧 Troubleshooting
 
-### Erro: "pvporcupine not found"
+### Error: "pvporcupine not found"
 ```bash
 pip install pvporcupine
 ```
 
-### Erro: "PyAudio not found"
+### Error: "PyAudio not found"
 **macOS:**
 ```bash
 brew install portaudio
@@ -144,46 +144,44 @@ pip install pipwin
 pipwin install pyaudio
 ```
 
-### Detector não inicia
-- Verifique se `PORCUPINE_ENABLED=true`
-- Verifique se `PORCUPINE_ACCESS_KEY` está configurada corretamente
-- Verifique permissões do microfone no sistema
+### Detector does not start
+- Check that `PORCUPINE_ENABLED=true`
+- Check that `PORCUPINE_ACCESS_KEY` is configured correctly
+- Check the system microphone permissions
 
-### Palavra não é detectada
-- Fale claramente e com volume adequado
-- Verifique se o microfone está funcionando
-- Tente uma palavra built-in primeiro (ex: `alexa`, `jarvis`)
-- Aumente o volume do microfone nas configurações do sistema
+### Word is not detected
+- Speak clearly and at an adequate volume
+- Check that the microphone works
+- Try a built-in word first (e.g. `alexa`, `jarvis`)
+- Raise the microphone volume in the system settings
 
-### Erro: "Access Key inválida"
-- Verifique se copiou a chave completa
-- Gere uma nova chave no console Picovoice
-- Não compartilhe sua chave publicamente
+### Error: "Invalid Access Key"
+- Check that you copied the full key
+- Generate a new key in the Picovoice console
+- Never share your key publicly
 
-## 📝 Notas
+## 📝 Notes
 
-- **Plano Gratuito:** O Picovoice oferece uso gratuito com limitações razoáveis
-- **Performance:** O detector roda em uma thread separada para não bloquear a aplicação
-- **Privacidade:** Todo processamento é local, nenhum áudio é enviado para servidores
-- **Múltiplas Palavras:** Você pode modificar o código para aceitar várias palavras
+- **Free plan:** Picovoice offers free use with reasonable limits
+- **Performance:** the detector runs in a separate thread so it does not block the application
+- **Privacy:** all processing is local, no audio is sent to servers
+- **Multiple words:** you can modify the code to accept several words
 
-## 🎲 O que a Ação Aleatória Faz?
+## 🎲 What Does the Random Action Do?
 
-Quando a palavra é detectada, o sistema:
-1. Gera parâmetros aleatórios (input, index, subindex, specific)
-2. Dispara uma ação no Furby
-3. Muda a cor da antena aleatoriamente
+When the word is detected, the system:
+1. Generates random parameters (input, index, subindex, specific)
+2. Fires an action on the Furby
+3. Changes the antenna color randomly
 
-Cada vez que você falar a palavra, o Furby fará algo diferente! 🎉
+Every time you say the word, the Furby will do something different! 🎉
 
-## 🔗 Links Úteis
+## 🔗 Useful Links
 
 - **Picovoice Console:** https://console.picovoice.ai/
-- **Documentação Porcupine:** https://picovoice.ai/docs/porcupine/
-- **PyAudio Docs:** https://people.csail.mit.edu/hubert/pyaudio/
+- **Porcupine documentation:** https://picovoice.ai/docs/porcupine/
+- **PyAudio docs:** https://people.csail.mit.edu/hubert/pyaudio/
 
-## 📞 Suporte
+## 📞 Support
 
-Se tiver problemas, verifique os logs na interface web (seção "Log" no final da página).
-
-
+If you have problems, check the logs in the web interface (the "Log" section at the bottom of the page).

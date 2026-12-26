@@ -1,147 +1,147 @@
 # 🔧 Troubleshooting - Wake Word Detection
 
-## Problema: Detector não está captando a palavra
+## Problem: The detector is not picking up the word
 
-Se o detector inicia mas não detecta quando você fala, siga este guia:
+If the detector starts but does not detect when you speak, follow this guide:
 
-### ✅ Passo 1: Verifique os Logs
+### ✅ Step 1: Check the Logs
 
-Depois de clicar em "▶ Iniciar", verifique a seção **Log** na interface. Você deve ver:
+After clicking "▶ Start", check the **Log** section in the interface. You should see:
 
 ```
-[wake-word] iniciando detector...
-[wake-word] criando instância Porcupine para palavra: 'blueberry'
-[wake-word] Porcupine criado com sucesso
+[wake-word] starting detector...
+[wake-word] creating Porcupine instance for word: 'blueberry'
+[wake-word] Porcupine created successfully
 [wake-word] Sample rate: 16000 Hz
 [wake-word] Frame length: 512
-[wake-word] dispositivos de áudio disponíveis:
-[wake-word]   [0] MacBook Pro Microphone (canais: 1)
-[wake-word] abrindo stream de áudio...
-[wake-word] ✓ DETECTOR ATIVO - Escutando por 'blueberry'
-[wake-word] 🎤 capturando áudio... (volume médio: 150)
+[wake-word] available audio devices:
+[wake-word]   [0] MacBook Pro Microphone (channels: 1)
+[wake-word] opening audio stream...
+[wake-word] ✓ DETECTOR ACTIVE - Listening for 'blueberry'
+[wake-word] 🎤 capturing audio... (average volume: 150)
 ```
 
-#### 🎤 Indicador de Volume
+#### 🎤 Volume Indicator
 
-A cada ~1.5 segundos você deve ver:
+Every ~1.5 seconds you should see:
 ```
-[wake-word] 🎤 capturando áudio... (volume médio: XXX)
+[wake-word] 🎤 capturing audio... (average volume: XXX)
 ```
 
-**Interpretação dos valores de volume:**
-- `0-50`: Silêncio ou microfone muito baixo ⚠️
-- `50-200`: Volume baixo (pode não funcionar) ⚠️
-- `200-1000`: Volume adequado ✅
-- `1000+`: Volume bom/alto ✅
+**Interpreting volume values:**
+- `0-50`: Silence or microphone very low ⚠️
+- `50-200`: Low volume (may not work) ⚠️
+- `200-1000`: Adequate volume ✅
+- `1000+`: Good/high volume ✅
 
-### ✅ Passo 2: Teste o Microfone
+### ✅ Step 2: Test the Microphone
 
-#### No macOS:
+#### On macOS:
 
-1. **Verifique permissões:**
-   - Abra **Preferências do Sistema** → **Segurança e Privacidade** → **Privacidade**
-   - Clique em **Microfone** na lateral
-   - Certifique-se de que **Terminal** ou **Python** estão marcados
-   - Se não estiver na lista, você precisa dar permissão quando solicitado
+1. **Check permissions:**
+   - Open **System Settings** → **Security & Privacy** → **Privacy**
+   - Click **Microphone** in the sidebar
+   - Make sure **Terminal** or **Python** is checked
+   - If it is not in the list, you need to grant permission when prompted
 
-2. **Teste o microfone:**
-   - Abra **QuickTime Player** → **Arquivo** → **Nova Gravação de Áudio**
-   - Clique no botão de gravação e fale
-   - Se não gravar, o problema é do sistema, não do app
+2. **Test the microphone:**
+   - Open **QuickTime Player** → **File** → **New Audio Recording**
+   - Click the record button and speak
+   - If it does not record, the problem is the system, not the app
 
-3. **Ajuste o volume:**
-   - Preferências do Sistema → Som → Entrada
-   - Selecione o microfone correto
-   - Ajuste o "Volume de entrada" (recomendado: 70-80%)
-   - Fale e veja se as barras se movem
+3. **Adjust the volume:**
+   - System Settings → Sound → Input
+   - Select the correct microphone
+   - Adjust "Input volume" (recommended: 70-80%)
+   - Speak and see if the bars move
 
-### ✅ Passo 3: Teste a Palavra-Chave
+### ✅ Step 3: Test the Wake Word
 
-Algumas dicas para melhorar a detecção:
+Some tips to improve detection:
 
-#### Para "blueberry":
-- ✅ Pronúncia correta: **"BLU-bé-ri"** (inglês americano)
-- ✅ Fale claramente e pausadamente
-- ✅ Volume normal de conversação
-- ✅ Distância do microfone: 30-50cm
-- ❌ Não grite (pode distorcer)
-- ❌ Não sussurre (volume muito baixo)
+#### For "blueberry":
+- ✅ Correct pronunciation: **"BLU-ber-ee"** (American English)
+- ✅ Speak clearly and slowly
+- ✅ Normal conversational volume
+- ✅ Distance from the microphone: 30-50cm
+- ❌ Do not shout (may distort)
+- ❌ Do not whisper (volume too low)
 
-#### Teste com outras palavras:
+#### Test with other words:
 
-Se "blueberry" não funciona, teste com palavras mais fáceis:
+If "blueberry" does not work, test with easier words:
 
 ```env
-# No .env, tente:
+# In .env, try:
 PORCUPINE_KEYWORD=porcupine
 ```
 
-A palavra "porcupine" geralmente tem melhor taxa de detecção.
+The word "porcupine" usually has a better detection rate.
 
-**Ranking de facilidade de detecção:**
-1. ⭐⭐⭐ `porcupine` (mais fácil)
+**Detection difficulty ranking:**
+1. ⭐⭐⭐ `porcupine` (easiest)
 2. ⭐⭐⭐ `picovoice`
 3. ⭐⭐ `jarvis`
 4. ⭐⭐ `computer`
-5. ⭐ `blueberry` (mais difícil para não-nativos)
+5. ⭐ `blueberry` (hardest for non-native speakers)
 
-### ✅ Passo 4: Verifique a Access Key
+### ✅ Step 4: Check the Access Key
 
-Se o log mostrar erro na criação do Porcupine:
+If the log shows an error creating Porcupine:
 
 ```
-[wake-word] ❌ erro no detector: ...
+[wake-word] ❌ detector error: ...
 ```
 
-1. Verifique se a `PORCUPINE_ACCESS_KEY` está correta
-2. Gere uma nova chave em: https://console.picovoice.ai/
-3. Copie SEM espaços extras
-4. Cole no `.env` exatamente como está
+1. Check that `PORCUPINE_ACCESS_KEY` is correct
+2. Generate a new key at: https://console.picovoice.ai/
+3. Copy it WITHOUT extra spaces
+4. Paste it in `.env` exactly as it is
 
-### ✅ Passo 5: Reinicie Tudo
+### ✅ Step 5: Restart Everything
 
-Às vezes, uma reinicialização resolve:
+Sometimes a restart fixes it:
 
-1. **Pare o detector** (clique em "⏸ Parar")
-2. **Feche o navegador**
-3. **Pare o servidor** (Ctrl+C no terminal)
-4. **Reinicie o servidor:**
+1. **Stop the detector** (click "⏸ Stop")
+2. **Close the browser**
+3. **Stop the server** (Ctrl+C in the terminal)
+4. **Restart the server:**
    ```bash
    uvicorn app:app --reload
    ```
-5. **Abra o navegador novamente**
-6. **Conecte ao Furby**
-7. **Inicie o detector**
+5. **Open the browser again**
+6. **Connect to the Furby**
+7. **Start the detector**
 
-### ✅ Passo 6: Teste de Permissões (macOS)
+### ✅ Step 6: Permissions Test (macOS)
 
-Execute este comando no terminal:
+Run this command in the terminal:
 
 ```bash
-python3 -c "import pyaudio; p = pyaudio.PyAudio(); print('Dispositivos:', p.get_device_count()); p.terminate()"
+python3 -c "import pyaudio; p = pyaudio.PyAudio(); print('Devices:', p.get_device_count()); p.terminate()"
 ```
 
-**Resultado esperado:**
+**Expected result:**
 ```
-Dispositivos: 2 (ou mais)
+Devices: 2 (or more)
 ```
 
-**Se aparecer erro de permissão:**
-- O macOS deve pedir permissão de microfone
-- Clique em "OK" para permitir
-- Reinicie o servidor
+**If a permission error appears:**
+- macOS should ask for microphone permission
+- Click "OK" to allow it
+- Restart the server
 
-### ✅ Passo 7: Teste Manual do Porcupine
+### ✅ Step 7: Manual Porcupine Test
 
-Crie um arquivo de teste `test_porcupine.py`:
+Create a test file `test_porcupine.py`:
 
 ```python
 import pvporcupine
 import pyaudio
 import struct
 
-# Substitua pela sua chave
-ACCESS_KEY = "sua_chave_aqui"
+# Replace with your key
+ACCESS_KEY = "your_key_here"
 KEYWORD = "blueberry"
 
 porcupine = pvporcupine.create(
@@ -158,7 +158,7 @@ audio_stream = pa.open(
     frames_per_buffer=porcupine.frame_length
 )
 
-print(f"Escutando por '{KEYWORD}'... (Ctrl+C para parar)")
+print(f"Listening for '{KEYWORD}'... (Ctrl+C to stop)")
 
 try:
     while True:
@@ -167,81 +167,79 @@ try:
         
         keyword_index = porcupine.process(pcm)
         if keyword_index >= 0:
-            print(f"✓ DETECTADO: {KEYWORD}")
+            print(f"✓ DETECTED: {KEYWORD}")
             
 except KeyboardInterrupt:
-    print("\nParando...")
+    print("\nStopping...")
 finally:
     audio_stream.close()
     porcupine.delete()
     pa.terminate()
 ```
 
-Execute:
+Run:
 ```bash
 python3 test_porcupine.py
 ```
 
-Se funcionar aqui mas não na aplicação, há um problema na integração.
+If it works here but not in the application, there is a problem with the integration.
 
-### ✅ Passo 8: Problemas Comuns
+### ✅ Step 8: Common Problems
 
-#### "Volume médio: 0" ou muito baixo
-- **Causa:** Microfone desligado ou muito baixo
-- **Solução:** Ajuste volume nas Preferências do Sistema
+#### "Average volume: 0" or very low
+- **Cause:** Microphone off or volume very low
+- **Solution:** Adjust the volume in System Settings
 
-#### Não aparece "[wake-word] 🎤 capturando áudio..."
-- **Causa:** Detector não iniciou corretamente
-- **Solução:** Verifique logs de erro, reinicie
+#### "[wake-word] 🎤 capturing audio..." does not appear
+- **Cause:** Detector did not start correctly
+- **Solution:** Check error logs, restart
 
-#### "Erro ao abrir stream de áudio"
-- **Causa:** Permissões de microfone negadas
-- **Solução:** Vá em Preferências do Sistema → Privacidade → Microfone
+#### "Error opening audio stream"
+- **Cause:** Microphone permissions denied
+- **Solution:** Go to System Settings → Privacy → Microphone
 
-#### Palavra detectada em silêncio (falsos positivos)
-- **Causa:** Ruído de fundo ou sensibilidade alta
-- **Solução:** Reduza ruído ambiente, fale mais claramente
+#### Word detected in silence (false positives)
+- **Cause:** Background noise or high sensitivity
+- **Solution:** Reduce ambient noise, speak more clearly
 
-### 🆘 Ainda Não Funciona?
+### 🆘 Still Not Working?
 
-1. **Compartilhe os logs:** Copie os últimos 20 logs da seção Log
-2. **Informe o sistema:** macOS versão X.X
-3. **Dispositivo de áudio:** Qual microfone está usando?
-4. **Valor de volume:** Qual o número que aparece?
+1. **Share the logs:** copy the last 20 log lines from the Log section
+2. **Report the system:** macOS version X.X
+3. **Audio device:** which microphone are you using?
+4. **Volume value:** what number appears?
 
-### 💡 Dicas Extras
+### 💡 Extra Tips
 
-- **Ambiente silencioso:** Teste em lugar sem ruído de fundo
-- **Microfone de qualidade:** Microfones ruins têm baixa taxa de detecção
-- **Sotaque:** Palavras em inglês são treinadas com pronúncia americana
-- **Velocidade:** Fale pausadamente, sem pressa
-- **Repetição:** Tente falar 3-4 vezes seguidas
+- **Quiet environment:** test in a place without background noise
+- **Quality microphone:** bad microphones have a low detection rate
+- **Accent:** English words are trained with American pronunciation
+- **Speed:** speak slowly, without rushing
+- **Repetition:** try saying it 3-4 times in a row
 
-### ✅ Teste de Sucesso
+### ✅ Success Test
 
-Quando estiver funcionando, você verá:
+When it is working, you will see:
 
 ```
-[wake-word] 🎤 capturando áudio... (volume médio: 450)
-[wake-word] ✓✓✓ PALAVRA DETECTADA: 'blueberry'! ✓✓✓
-[random] 🎲 Ação aleatória: input=1, index=15, subindex=2, specific=5
+[wake-word] 🎤 capturing audio... (average volume: 450)
+[wake-word] ✓✓✓ WORD DETECTED: 'blueberry'! ✓✓✓
+[random] 🎲 Random action: input=1, index=15, subindex=2, specific=5
 ```
 
-E o Furby executará uma ação aleatória! 🎉
+And the Furby will perform a random action! 🎉
 
 ---
 
-## Checklist Final
+## Final Checklist
 
-- [ ] Permissões de microfone concedidas
-- [ ] Volume do microfone adequado (70-80%)
-- [ ] PORCUPINE_ACCESS_KEY configurada corretamente
-- [ ] Palavra-chave testada (tente "porcupine" primeiro)
-- [ ] Logs mostram "capturando áudio" com volume > 200
-- [ ] Ambiente silencioso
-- [ ] Pronúncia clara e pausada
-- [ ] Detector está ativo (status verde)
+- [ ] Microphone permissions granted
+- [ ] Microphone volume adequate (70-80%)
+- [ ] PORCUPINE_ACCESS_KEY configured correctly
+- [ ] Wake word tested (try "porcupine" first)
+- [ ] Logs show "capturing audio" with volume > 200
+- [ ] Quiet environment
+- [ ] Clear, unhurried pronunciation
+- [ ] Detector is active (green status)
 
-Se todos os itens estiverem ✅ e ainda não funcionar, pode ser um problema de compatibilidade do hardware/sistema.
-
-
+If every item is ✅ and it still does not work, it may be a hardware/system compatibility problem.

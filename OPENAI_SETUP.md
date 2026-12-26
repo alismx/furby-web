@@ -1,264 +1,263 @@
-# 🤖 Configuração de Conversação com OpenAI
+# 🤖 OpenAI Conversation Setup
 
-Este guia explica como configurar o sistema de conversação inteligente com OpenAI, onde você pode falar com o Furby através do OpenAI!
+This guide explains how to set up the smart conversation system with OpenAI, where you can talk to the Furby through OpenAI!
 
-## 🎯 Como Funciona
+## 🎯 How It Works
 
-1. **Fale a palavra-chave** (ex: "blueberry")
-2. **Sistema grava** sua pergunta por 5 segundos
-3. **Envia para OpenAI** (Whisper transcreve + GPT-4o-mini responde)
-4. **Resposta é falada** no computador (TTS da OpenAI)
-5. **Furby reage** com uma ação aleatória!
+1. **Say the wake word** (e.g. "blueberry")
+2. **The system records** your question for 5 seconds
+3. **Sends it to OpenAI** (Whisper transcribes + GPT-4o-mini responds)
+4. **The response is spoken** on the computer (OpenAI TTS)
+5. **The Furby reacts** with a random action!
 
-## 📋 Pré-requisitos
+## 📋 Prerequisites
 
-- ✅ Conta OpenAI (https://platform.openai.com/)
-- ✅ API Key da OpenAI
-- ✅ Créditos na conta OpenAI
-- ✅ Wake Word Detection configurado (Porcupine)
+- ✅ OpenAI account (https://platform.openai.com/)
+- ✅ OpenAI API key
+- ✅ Credits in your OpenAI account
+- ✅ Wake Word Detection configured (Porcupine)
 
-## 🚀 Passo a Passo
+## 🚀 Step by Step
 
-### 1. Obter API Key da OpenAI
+### 1. Get an OpenAI API Key
 
-1. Acesse: https://platform.openai.com/
-2. Faça login ou crie uma conta
-3. Vá em **API Keys** no menu
-4. Clique em **"Create new secret key"**
-5. Dê um nome (ex: "Furby Conversation")
-6. Copie a chave (começa com `sk-...`)
-7. **⚠️ IMPORTANTE:** Guarde bem, ela só aparece uma vez!
+1. Go to: https://platform.openai.com/
+2. Log in or create an account
+3. Go to **API Keys** in the menu
+4. Click **"Create new secret key"**
+5. Give it a name (e.g. "Furby Conversation")
+6. Copy the key (starts with `sk-...`)
+7. **⚠️ IMPORTANT:** Store it safely, it is only shown once!
 
-### 2. Adicionar Créditos (se necessário)
+### 2. Add Credits (if needed)
 
-1. Vá em **Settings** → **Billing**
-2. Adicione créditos (mínimo $5)
-3. Verifique se tem saldo disponível
+1. Go to **Settings** → **Billing**
+2. Add credits (minimum $5)
+3. Check that you have available balance
 
-### 3. Configurar no `.env`
+### 3. Configure in `.env`
 
-Edite (ou crie) o arquivo `.env` na raiz do projeto:
+Edit (or create) the `.env` file in the project root:
 
 ```env
-# Wake Word Detection (obrigatório)
+# Wake Word Detection (required)
 PORCUPINE_ENABLED=true
-PORCUPINE_ACCESS_KEY=sua_chave_picovoice_aqui
+PORCUPINE_ACCESS_KEY=your_picovoice_key_here
 PORCUPINE_KEYWORD=blueberry
 
-# OpenAI Conversation (novo!)
+# OpenAI Conversation (new!)
 OPENAI_ENABLED=true
-OPENAI_API_KEY=sk-sua_chave_openai_aqui
+OPENAI_API_KEY=sk-your_openai_key_here
 CONVERSATION_TIMEOUT=5
 ```
 
-### 4. Configurações Disponíveis
+### 4. Available Settings
 
-| Variável | Descrição | Padrão |
-|----------|-----------|--------|
-| `OPENAI_ENABLED` | Habilita conversação com OpenAI | `false` |
-| `OPENAI_API_KEY` | Sua API Key da OpenAI | - |
-| `CONVERSATION_TIMEOUT` | Segundos para gravar após wake word | `5` |
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `OPENAI_ENABLED` | Enables OpenAI conversation | `false` |
+| `OPENAI_API_KEY` | Your OpenAI API key | - |
+| `CONVERSATION_TIMEOUT` | Seconds to record after wake word | `5` |
 
-## 🎤 Como Usar
+## 🎤 How to Use
 
-### Modo 1: OpenAI Habilitado
+### Mode 1: OpenAI Enabled
 
-1. **Inicie o detector** (seção 5 da interface)
-2. **Fale a palavra-chave:** "blueberry"
-3. **Aguarde o sinal** (log mostra "Gravando... Fale agora!")
-4. **Faça sua pergunta** (você tem 5 segundos)
-5. **Escute a resposta** tocada no computador
-6. **Observe o Furby** reagir com uma ação aleatória!
+1. **Start the detector** (section 5 of the interface)
+2. **Say the wake word:** "blueberry"
+3. **Wait for the cue** (log shows "Recording... Speak now!")
+4. **Ask your question** (you have 5 seconds)
+5. **Listen to the response** played on the computer
+6. **Watch the Furby** react with a random action!
 
-### Modo 2: OpenAI Desabilitado
+### Mode 2: OpenAI Disabled
 
-Se `OPENAI_ENABLED=false` ou sem API key:
-- Sistema volta ao modo simples
-- Apenas dispara ação aleatória no Furby
+If `OPENAI_ENABLED=false` or without an API key:
+- The system falls back to simple mode
+- It only fires a random action on the Furby
 
-## 💬 Exemplos de Conversação
+## 💬 Conversation Examples
 
-**Você:** "Olá Furby, como você está?"
-**Furby:** "Kah noo-loo! Muito feliz de falar com oo-nye! Kah adorar dia de hoje, muita diversão!"
-*[Furby faz uma ação aleatória]*
+**You:** "Hello Furby, how are you?"
+**Furby:** "Kah noo-loo! Very happy to talk with oo-nye! Kah love today, lots of fun!"
+*[Furby performs a random action]*
 
-**Você:** "Conta uma piada"
-**Furby:** "Por que o Furby foi ao médico? Porque estava com too-may dor de barriga de tanto rir! Haha kah-loo!"
-*[Furby ri e faz barulho]*
+**You:** "Tell a joke"
+**Furby:** "Why did the Furby go to the doctor? Because it had too-may belly ache from laughing so much! Haha kah-loo!"
+*[Furby laughs and makes noises]*
 
-**Você:** "Cante uma música"
-**Furby:** "🎵 Doo-wah, noh-lah, kah love to wee-tee! La la la~ oo-nye também gosta de may-may music?"
-*[Furby canta]*
+**You:** "Sing a song"
+**Furby:** "🎵 Doo-wah, noh-lah, kah love to wee-tee! La la la~ oo-nye likes may-may music too?"
+*[Furby sings]*
 
-## 🔧 Personalização
+## 🔧 Customization
 
-### Mudar Personalidade do Furby
+### Change the Furby's Personality
 
-Edite o prompt do sistema em `app.py` (linha ~142):
-
-```python
-{"role": "system", "content": "Você é um Furby divertido e engraçado..."}
-```
-
-**Exemplos de prompts:**
-
-**Furby Sábio:**
-```python
-"Você é um Furby sábio e filosófico. Responda com sabedoria, usando palavras em furbish ocasionalmente."
-```
-
-**Furby Pirata:**
-```python
-"Você é um Furby pirata! Fale como pirata, use 'arr' e misture com furbish. Seja aventureiro!"
-```
-
-**Furby Poeta:**
-```python
-"Você é um Furby poeta. Responda em versos e rimas, usando furbish artisticamente."
-```
-
-### Mudar Voz
-
-Em `app.py` (linha ~154), troque a voz:
+Edit the system prompt in `app.py` (around line 142):
 
 ```python
-voice="nova",  # Feminina e animada (padrão)
+{"role": "system", "content": "You are a fun and silly Furby..."}
 ```
 
-**Vozes disponíveis:**
-- `alloy` - Neutra
-- `echo` - Masculina
-- `fable` - Britânica
-- `onyx` - Grave masculina
-- `nova` - Feminina animada (recomendado)
-- `shimmer` - Feminina suave
+**Example prompts:**
 
-### Ajustar Velocidade
+**Wise Furby:**
+```python
+"You are a wise, philosophical Furby. Respond with wisdom, using furbish words occasionally."
+```
+
+**Pirate Furby:**
+```python
+"You are a pirate Furby! Talk like a pirate, use 'arr' and mix it with furbish. Be adventurous!"
+```
+
+**Poet Furby:**
+```python
+"You are a poet Furby. Respond in verse and rhyme, using furbish artistically."
+```
+
+### Change the Voice
+
+In `app.py` (around line 154), change the voice:
 
 ```python
-speed=1.1  # 1.0 = normal, 1.5 = rápido, 0.75 = lento
+voice="nova",  # Cheerful female (default)
 ```
 
-### Aumentar Tempo de Gravação
+**Available voices:**
+- `alloy` - Neutral
+- `echo` - Male
+- `fable` - British
+- `onyx` - Deep male
+- `nova` - Cheerful female (recommended)
+- `shimmer` - Soft female
 
-No `.env`:
+### Adjust Speed
+
+```python
+speed=1.1  # 1.0 = normal, 1.5 = fast, 0.75 = slow
+```
+
+### Increase Recording Time
+
+In `.env`:
 ```env
-CONVERSATION_TIMEOUT=10  # 10 segundos
+CONVERSATION_TIMEOUT=10  # 10 seconds
 ```
 
-## 💰 Custos da OpenAI
+## 💰 OpenAI Costs
 
-**Modelo Whisper (transcrição):**
-- $0.006 por minuto de áudio
-- 5 segundos = ~$0.0005
+**Whisper model (transcription):**
+- $0.006 per minute of audio
+- 5 seconds = ~$0.0005
 
-**Modelo GPT-4o-mini (resposta):**
-- ~$0.00015 por resposta curta
+**GPT-4o-mini model (response):**
+- ~$0.00015 per short response
 
-**Modelo TTS (fala):**
-- $0.015 por 1M caracteres
-- Resposta média = ~$0.0001
+**TTS model (speech):**
+- $0.015 per 1M characters
+- Average response = ~$0.0001
 
-**Total por conversação:** ~$0.001 (um décimo de centavo!)
+**Total per conversation:** ~$0.001 (a tenth of a cent!)
 
-Com $5 de créditos você tem ~5000 conversações! 🎉
+With $5 in credits you get ~5000 conversations! 🎉
 
-## 🐛 Solução de Problemas
+## 🐛 Troubleshooting
 
-### "❌ OPENAI_API_KEY não configurada"
+### "❌ OPENAI_API_KEY not configured"
 
-- Verifique se adicionou a chave no `.env`
-- Chave deve começar com `sk-`
-- Reinicie o servidor após editar `.env`
+- Check that you added the key in `.env`
+- The key must start with `sk-`
+- Restart the server after editing `.env`
 
-### "API key inválida"
+### "Invalid API key"
 
-- Verifique se copiou a chave completa
-- Gere uma nova chave no console OpenAI
-- Certifique-se de que a conta está ativa
+- Check that you copied the full key
+- Generate a new key in the OpenAI console
+- Make sure the account is active
 
 ### "Insufficient quota"
 
-- Adicione créditos em https://platform.openai.com/settings/organization/billing
-- Mínimo: $5
+- Add credits at https://platform.openai.com/settings/organization/billing
+- Minimum: $5
 
-### Áudio não toca
+### Audio does not play
 
-- Verifique permissões do sistema
-- macOS: `afplay` deve estar disponível
-- Linux: instale `ffmpeg`: `sudo apt-get install ffmpeg`
-- Windows: verificar se tem player de áudio
+- Check system permissions
+- macOS: `afplay` must be available
+- Linux: install `ffmpeg`: `sudo apt-get install ffmpeg`
+- Windows: check that you have an audio player
 
-### Resposta muito lenta
+### Response very slow
 
-- Normal: ~2-5 segundos de processamento
+- Normal: ~2-5 seconds of processing
 - Whisper: ~1s
 - GPT: ~1-2s
 - TTS: ~1s
-- Rede lenta pode aumentar tempo
+- A slow network can increase the time
 
-### "Erro ao tocar áudio"
+### "Error playing audio"
 
-Se pydub falhar, o sistema usa fallback do OS:
+If pydub fails, the system falls back to the OS:
 - macOS: `afplay`
-- Linux: `aplay` (instale: `sudo apt-get install alsa-utils`)
-- Windows: player padrão
+- Linux: `aplay` (install: `sudo apt-get install alsa-utils`)
+- Windows: default player
 
-## 📊 Log de Conversação
+## 📊 Conversation Log
 
-Monitore o log na interface para ver:
+Monitor the log in the interface to see:
 
 ```
-[wake-word] ✓✓✓ PALAVRA DETECTADA: 'blueberry'! ✓✓✓
-[wake-word] 🤖 Iniciando conversação com OpenAI...
-[openai] 🎤 Escutando sua pergunta por 5 segundos...
-[openai] 🎙️ Gravando... Fale agora!
-[openai] ✓ Gravação concluída
-[openai] 📤 Enviando para OpenAI...
-[openai] 💬 Você disse: 'Olá Furby, como você está?'
-[openai] 🤖 Furby responde: 'Kah noo-loo! Muito feliz...'
-[openai] 🔊 Gerando áudio da resposta...
-[openai] 🔊 Tocando resposta no computador...
-[openai] ✓ Resposta tocada!
-[openai] 🎲 Disparando ação aleatória no Furby...
-[random] 🎲 Ação aleatória: input=2, index=0, subindex=1, specific=1
-[openai] ✅ Conversação completa!
+[wake-word] ✓✓✓ WORD DETECTED: 'blueberry'! ✓✓✓
+[wake-word] 🤖 Starting conversation with OpenAI...
+[openai] 🎤 Listening for your question for 5 seconds...
+[openai] 🎙️ Recording... Speak now!
+[openai] ✓ Recording complete
+[openai] 📤 Sending to OpenAI...
+[openai] 💬 You said: 'Hello Furby, how are you?'
+[openai] 🤖 Furby responds: 'Kah noo-loo! Very happy...'
+[openai] 🔊 Generating response audio...
+[openai] 🔊 Playing response on the computer...
+[openai] ✓ Response played!
+[openai] 🎲 Firing random action on the Furby...
+[random] 🎲 Random action: input=2, index=0, subindex=1, specific=1
+[openai] ✅ Conversation complete!
 ```
 
-## 🎮 Dicas de Uso
+## 🎮 Usage Tips
 
-1. **Fale claramente** após o wake word
-2. **Aguarde o sinal** de gravação
-3. **Perguntas curtas** funcionam melhor
-4. **Use furbish** nas perguntas para respostas mais divertidas!
-5. **Teste com piadas** - Furby adora humor!
+1. **Speak clearly** after the wake word
+2. **Wait for the cue** to record
+3. **Short questions** work better
+4. **Use furbish** in questions for funnier responses!
+5. **Test with jokes** - Furby loves humor!
 
-## 🌟 Exemplos Avançados
+## 🌟 Advanced Examples
 
-### Furby Contador de Histórias
+### Storytelling Furby
 
-**Você:** "Conta uma história sobre um Furby aventureiro"
-**Furby:** "Kah wee-tee história! Era uma vez, um dee Furby chamado Doo-Tah que queria ver o mundo..."
+**You:** "Tell a story about an adventurous Furby"
+**Furby:** "Kah wee-tee story! Once upon a time, a dee Furby called Doo-Tah who wanted to see the world..."
 
-### Furby Professor
+### Teacher Furby
 
-**Você:** "O que é fotossíntese?"
-**Furby:** "Ooh, kah sabe! Fotossíntese é quando tee-tah (árvores) usam ay-loh (luz) para fazer ah-tah (comida)! Muito ee-kah!"
+**You:** "What is photosynthesis?"
+**Furby:** "Ooh, kah know! Photosynthesis is when tee-tah (trees) use ay-loh (light) to make ah-tah (food)! Very ee-kah!"
 
-### Furby Terapeuta
+### Therapist Furby
 
-**Você:** "Estou triste hoje"
-**Furby:** "Aww, boo-noo-loo? Kah aqui para oo-nye! May-lah (abraço) grande! Tudo vai ficar ee-day!"
+**You:** "I feel sad today"
+**Furby:** "Aww, boo-noo-loo? Kah here for oo-nye! May-lah (hug) big! Everything will be ee-day!"
 
-## 🔗 Links Úteis
+## 🔗 Useful Links
 
 - **OpenAI Platform:** https://platform.openai.com/
-- **Documentação Whisper:** https://platform.openai.com/docs/guides/speech-to-text
-- **Documentação TTS:** https://platform.openai.com/docs/guides/text-to-speech
-- **Preços:** https://openai.com/api/pricing/
-- **Dicionário Furbish:** Ver WAKE_WORD_SETUP.md
+- **Whisper documentation:** https://platform.openai.com/docs/guides/speech-to-text
+- **TTS documentation:** https://platform.openai.com/docs/guides/text-to-speech
+- **Pricing:** https://openai.com/api/pricing/
+- **Furbish dictionary:** See WAKE_WORD_SETUP.md
 
-## 🎉 Divirta-se!
+## 🎉 Have Fun!
 
-Agora você tem um Furby que realmente conversa! Pergunte qualquer coisa e veja a mágica acontecer! 🤖✨
-
+Now you have a Furby that really talks! Ask anything and watch the magic happen! 🤖✨

@@ -11,13 +11,13 @@ import json
 import struct
 import numpy as np
 
-# Importa módulo de conversão de áudio
+# Audio conversion module
 try:
     from audio_converter import convert_wav_to_a18, is_a18_file
 except ImportError:
-    # Fallback se o módulo não existir
+    # Fallback if the module does not exist
     def convert_wav_to_a18(wav_path: str, output_path: Optional[str] = None) -> str:
-        raise RuntimeError("Módulo audio_converter não disponível")
+        raise RuntimeError("audio_converter module not available")
     def is_a18_file(file_path: str) -> bool:
         return False
 
@@ -25,7 +25,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-# Carregar variáveis de ambiente (.env)
+# Load environment variables (.env)
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -36,12 +36,12 @@ MOCK_MODE = os.getenv("MOCK_MODE", "true").lower() == "true"
 DEFAULT_PORT = int(os.getenv("PORT", "8000"))
 PREFERRED_ADDRESS = os.getenv("FURBY_ADDRESS", "").strip() or None
 
-# Configurações do Porcupine Wake Word
+# Porcupine Wake Word settings
 PORCUPINE_ACCESS_KEY = os.getenv("PORCUPINE_ACCESS_KEY", "").strip()
 PORCUPINE_ENABLED = os.getenv("PORCUPINE_ENABLED", "false").lower() == "true"
-PORCUPINE_KEYWORD = os.getenv("PORCUPINE_KEYWORD", "alexa")  # Palavra padrão enquanto não há modelo customizado
+PORCUPINE_KEYWORD = os.getenv("PORCUPINE_KEYWORD", "alexa")  # Default word until a custom model exists
 
-# Configurações da OpenAI
+# OpenAI settings
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_ENABLED = os.getenv("OPENAI_ENABLED", "false").lower() == "true"
 # OpenAI-compatible endpoint and models. Point at any base URL that serves
@@ -53,12 +53,12 @@ STT_MODEL = os.getenv("STT_MODEL", "").strip() or "whisper-1"
 # max_tokens budget before any visible text. Set true to ask the server to
 # skip reasoning. Unknown servers ignore extra body fields harmlessly.
 INFER_NO_THINKING = os.getenv("INFER_NO_THINKING", "false").lower() == "true"
-CONVERSATION_TIMEOUT = int(os.getenv("CONVERSATION_TIMEOUT", "5"))  # segundos para gravar após wake word
-OPENAI_MAX_FOLLOWUPS = int(os.getenv("OPENAI_MAX_FOLLOWUPS", "2"))  # número de perguntas extras sem wake word
+CONVERSATION_TIMEOUT = int(os.getenv("CONVERSATION_TIMEOUT", "5"))  # seconds to record after wake word
+OPENAI_MAX_FOLLOWUPS = int(os.getenv("OPENAI_MAX_FOLLOWUPS", "2"))  # number of extra questions without wake word
 
-# Configurações da Cartesia TTS
+# Cartesia TTS settings
 CARTESIA_API_KEY = os.getenv("CARTESIA_API_KEY", "").strip()
-CARTESIA_VOICE_ID = os.getenv("CARTESIA_VOICE_ID", "04c9c150-e6e8-40d7-91b2-b5ff2b68dc7a")  # Voice ID padrão
+CARTESIA_VOICE_ID = os.getenv("CARTESIA_VOICE_ID", "04c9c150-e6e8-40d7-91b2-b5ff2b68dc7a")  # Default Voice ID
 
 SCAN_STATE_PATH = Path("scan_state.json")
 SILENT_RESULTS_PATH = Path("silent_candidates.json")
@@ -97,7 +97,7 @@ def list_silent_candidates(max_items: int = 20) -> List[Dict[str, Any]]:
     return data[-max_items:]
 
 def measure_environment_volume(duration: float = 1.0) -> float:
-    """Captura áudio do microfone para medir volume médio."""
+    """Captures microphone audio to measure average volume."""
     import pyaudio
     RATE = 16000
     CHUNK = 512
@@ -119,45 +119,45 @@ def measure_environment_volume(duration: float = 1.0) -> float:
         return 0.0
     return float(sum(volumes) / len(volumes))
 
-# BLE scan via Bleak (escaneia mesmo em modo simulado, se quiser)
+# BLE scan via Bleak (scans even in simulated mode, if desired)
 from bleak import BleakScanner
 
-# Tentar importar PyFluff (só necessário para modo real)
+# Try to import PyFluff (only needed for real mode)
 _pyfluff = None
 if not MOCK_MODE:
     try:
         from pyfluff.furby import FurbyConnect  # type: ignore
         _pyfluff = FurbyConnect
     except Exception as e:
-        # Se a lib não estiver disponível, forçamos modo simulado
-        print(f"[warn] PyFluff não disponível ({e}); usando MOCK_MODE=true")
+        # If the lib is not available, force simulated mode
+        print(f"[warn] PyFluff not available ({e}); using MOCK_MODE=true")
         MOCK_MODE = True
         _pyfluff = None
 
-# ----------------- Conversação com OpenAI -----------------
+# ----------------- Conversation with OpenAI -----------------
 
 class ConversationManager:
-    """Gerencia conversação com OpenAI após wake word"""
+    """Manages the OpenAI conversation after the wake word"""
     
     def __init__(self):
         self.recording = False
     
     def _run_random_action_background(self):
-        """Dispara CTRL.random_action() em uma thread separada e reseta antena para rosa após ação"""
+        """Fires CTRL.random_action() in a separate thread and resets the antenna to pink after the action"""
         def runner():
             loop = None
             try:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
                 loop.run_until_complete(CTRL.random_action())
-                # Reset antena para rosa após ação (conversação ainda está ativa)
+                # Reset antenna to pink after the action (conversation is still active)
                 try:
                     loop.run_until_complete(CTRL.set_color(255, 192, 203))  # Pink
-                    LOG.add("[openai] 🌸 Antena resetada para rosa após ação")
+                    LOG.add("[openai] 🌸 Antenna reset to pink after action")
                 except Exception as color_exc:
-                    LOG.add(f"[openai] ⚠️ Erro ao resetar antena para rosa: {color_exc}")
+                    LOG.add(f"[openai] ⚠️ Error resetting antenna to pink: {color_exc}")
             except Exception as exc:
-                LOG.add(f"[openai] ⚠️ Erro na ação aleatória em background: {exc}")
+                LOG.add(f"[openai] ⚠️ Error in background random action: {exc}")
             finally:
                 try:
                     if loop:
@@ -168,15 +168,15 @@ class ConversationManager:
 
     async def _record_and_respond(self, turn_index: int, is_followup: bool) -> bool:
         """
-        Captura áudio, envia para OpenAI e toca a resposta.
-        Retorna True se devemos continuar ouvindo (usuário falou algo),
-        ou False para encerrar a sessão.
+        Captures audio, sends it to OpenAI and plays the response.
+        Returns True if we should keep listening (the user said something),
+        or False to end the session.
         """
         import pyaudio
         import wave
         import tempfile
         
-        LOG.add(f"[openai] 🎤 Escutando{' (follow-up)' if is_followup else ''} por {CONVERSATION_TIMEOUT}s...")
+        LOG.add(f"[openai] 🎤 Listening{' (follow-up)' if is_followup else ''} for {CONVERSATION_TIMEOUT}s...")
         
         CHUNK = 1024
         FORMAT = pyaudio.paInt16
@@ -193,11 +193,11 @@ class ConversationManager:
             frames_per_buffer=CHUNK
         )
         
-        LOG.add("[openai] 🎙️ Gravando... Fale agora!")
+        LOG.add("[openai] 🎙️ Recording... Speak now!")
         for _ in range(0, int(RATE / CHUNK * CONVERSATION_TIMEOUT)):
             data = stream.read(CHUNK, exception_on_overflow=False)
             frames.append(data)
-        LOG.add("[openai] ✓ Gravação concluída")
+        LOG.add("[openai] ✓ Recording complete")
         
         stream.stop_stream()
         stream.close()
@@ -218,8 +218,8 @@ class ConversationManager:
             headers_auth = {"Authorization": f"Bearer {OPENAI_API_KEY}"}
             headers_json = {**headers_auth, "Content-Type": "application/json"}
             
-            LOG.add("[openai] 📤 Enviando para OpenAI (REST)...")
-            LOG.add("[openai] 📝 Transcrevendo áudio via /audio/transcriptions ...")
+            LOG.add("[openai] 📤 Sending to OpenAI (REST)...")
+            LOG.add("[openai] 📝 Transcribing audio via /audio/transcriptions ...")
             with open(audio_filename, "rb") as audio_file:
                 files = {"file": ("audio.wav", audio_file, "audio/wav")}
                 data = {"model": STT_MODEL, "response_format": "json"}
@@ -231,22 +231,23 @@ class ConversationManager:
                     timeout=90
                 )
             if resp.status_code >= 400:
-                LOG.add(f"[openai] ❌ erro na transcrição: {resp.status_code} {resp.text}")
-                raise RuntimeError(f"Falha ao transcrever áudio: {resp.text}")
+                LOG.add(f"[openai] ❌ transcription error: {resp.status_code} {resp.text}")
+                raise RuntimeError(f"Failed to transcribe audio: {resp.text}")
             transcription_data = resp.json()
             user_text = transcription_data.get("text", "").strip()
             normalized = user_text.lower()
             
             if not normalized:
-                LOG.add("[openai] 🤫 Nenhuma fala detectada. Encerrando sessão.")
+                LOG.add("[openai] 🤫 No speech detected. Ending session.")
                 return False
+            # Portuguese exit words stay: this set is matched against live STT output.
             if normalized in {"tchau", "bye", "adeus", "falou", "sair", "acabou"}:
-                LOG.add("[openai] 👋 Comando de saída detectado. Até logo!")
+                LOG.add("[openai] 👋 Exit command detected. See you later!")
                 return False
             
-            LOG.add(f"[openai] 💬 Você disse: '{user_text}'")
+            LOG.add(f"[openai] 💬 You said: '{user_text}'")
             
-            LOG.add("[openai] 🤔 Gerando resposta via /chat/completions ...")
+            LOG.add("[openai] 🤔 Generating response via /chat/completions ...")
             chat_payload = {
     "model": INFER_MODEL,
     "messages": [
@@ -281,16 +282,16 @@ class ConversationManager:
                 timeout=90
             )
             if resp.status_code >= 400:
-                LOG.add(f"[openai] ❌ erro no chat: {resp.status_code} {resp.text}")
-                raise RuntimeError(f"Falha ao gerar resposta: {resp.text}")
+                LOG.add(f"[openai] ❌ chat error: {resp.status_code} {resp.text}")
+                raise RuntimeError(f"Failed to generate response: {resp.text}")
             response_data = resp.json()
             assistant_text = response_data["choices"][0]["message"]["content"].strip()
-            LOG.add(f"[openai] 🤖 Furby responde: '{assistant_text}'")
+            LOG.add(f"[openai] 🤖 Furby responds: '{assistant_text}'")
             
-            LOG.add("[cartesia] 🔊 Gerando áudio da resposta via Cartesia TTS...")
+            LOG.add("[cartesia] 🔊 Generating response audio via Cartesia TTS...")
             if not CARTESIA_API_KEY:
-                LOG.add("[cartesia] ❌ CARTESIA_API_KEY não configurada")
-                raise RuntimeError("CARTESIA_API_KEY não configurada. Configure no .env")
+                LOG.add("[cartesia] ❌ CARTESIA_API_KEY not configured")
+                raise RuntimeError("CARTESIA_API_KEY not configured. Set it in .env")
             
             cartesia_payload = {
                 "model_id": "sonic-3",
@@ -325,25 +326,25 @@ class ConversationManager:
             )
             
             if speech_resp.status_code >= 400:
-                LOG.add(f"[cartesia] ❌ erro no TTS: {speech_resp.status_code} {speech_resp.text}")
-                raise RuntimeError(f"Falha ao gerar áudio: {speech_resp.text}")
+                LOG.add(f"[cartesia] ❌ TTS error: {speech_resp.status_code} {speech_resp.text}")
+                raise RuntimeError(f"Failed to generate audio: {speech_resp.text}")
             
-            # Cartesia retorna bytes diretamente (WAV)
+            # Cartesia returns bytes directly (WAV)
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_response:
                 response_filename = temp_response.name
                 temp_response.write(speech_resp.content)
             
-            LOG.add("[cartesia] 🔊 Tocando resposta no computador...")
-            LOG.add("[openai] 🎲 Disparando ação aleatória no Furby (em paralelo com o áudio)...")
+            LOG.add("[cartesia] 🔊 Playing response on the computer...")
+            LOG.add("[openai] 🎲 Firing random action on the Furby (in parallel with the audio)...")
             
-            # Dispara ação aleatória em thread separada (em paralelo com o áudio)
+            # Fire random action in a separate thread (in parallel with the audio)
             self._run_random_action_background()
             
-            # Toca o áudio (bloqueia até terminar) - acontece ao mesmo tempo que a ação
+            # Play the audio (blocks until finished) - happens at the same time as the action
             audio_duration = self._play_audio_on_computer(response_filename)
-            LOG.add("[cartesia] ✓ Resposta tocada!")
+            LOG.add("[cartesia] ✓ Response played!")
             
-            LOG.add("[openai] ✅ Turno concluído!")
+            LOG.add("[openai] ✅ Turn complete!")
             return True
         
         finally:
@@ -355,50 +356,50 @@ class ConversationManager:
                         pass
         
     async def handle_conversation(self):
-        """Executa o primeiro turno e permite perguntas extras sem nova wake word"""
+        """Runs the first turn and allows extra questions without a new wake word"""
         if not OPENAI_API_KEY:
-            LOG.add("[openai] ❌ OPENAI_API_KEY não configurada")
+            LOG.add("[openai] ❌ OPENAI_API_KEY not configured")
             return
         
         try:
-            # Define antena como rosa quando está ouvindo/falando
+            # Set antenna to pink while listening/speaking
             try:
                 await CTRL.set_color(255, 192, 203)  # Pink
-                LOG.add("[openai] 🌸 Antena definida como rosa (ouvindo/falando)")
+                LOG.add("[openai] 🌸 Antenna set to pink (listening/speaking)")
             except Exception as e:
-                LOG.add(f"[openai] ⚠️ Erro ao definir cor da antena: {e}")
+                LOG.add(f"[openai] ⚠️ Error setting antenna color: {e}")
             
             turn = 0
             keep_running = await self._record_and_respond(turn_index=turn, is_followup=False)
             if not keep_running:
-                # Reset para roxa quando conversação termina
+                # Reset to purple when the conversation ends
                 try:
                     await CTRL.set_color(128, 0, 128)  # Purple
-                    LOG.add("[openai] 🟣 Antena resetada para roxa (aguardando wake word)")
+                    LOG.add("[openai] 🟣 Antenna reset to purple (waiting for wake word)")
                 except Exception as e:
-                    LOG.add(f"[openai] ⚠️ Erro ao resetar cor da antena: {e}")
+                    LOG.add(f"[openai] ⚠️ Error resetting antenna color: {e}")
                 return
             
             while turn < OPENAI_MAX_FOLLOWUPS:
                 turn += 1
-                LOG.add(f"[openai] 🔁 Ouvindo novamente (pergunta #{turn+1}) nos próximos {CONVERSATION_TIMEOUT}s...")
+                LOG.add(f"[openai] 🔁 Listening again (question #{turn+1}) for the next {CONVERSATION_TIMEOUT}s...")
                 keep_running = await self._record_and_respond(turn_index=turn, is_followup=True)
                 if not keep_running:
-                    LOG.add("[openai] 🔚 Sessão encerrada (sem nova pergunta).")
+                    LOG.add("[openai] 🔚 Session ended (no new question).")
                     break
             
-            # Reset para roxa quando conversação termina
+            # Reset to purple when the conversation ends
             try:
                 await CTRL.set_color(128, 0, 128)  # Purple
-                LOG.add("[openai] 🟣 Antena resetada para roxa (aguardando wake word)")
+                LOG.add("[openai] 🟣 Antenna reset to purple (waiting for wake word)")
             except Exception as e:
-                LOG.add(f"[openai] ⚠️ Erro ao resetar cor da antena: {e}")
+                LOG.add(f"[openai] ⚠️ Error resetting antenna color: {e}")
         
         except Exception as e:
-            LOG.add(f"[openai] ❌ Erro na conversação: {e}")
+            LOG.add(f"[openai] ❌ Conversation error: {e}")
             import traceback
             LOG.add(f"[openai] {traceback.format_exc()}")
-            # Reset para roxa em caso de erro também
+            # Also reset to purple on error
             try:
                 loop_reset = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop_reset)
@@ -408,29 +409,29 @@ class ConversationManager:
                 pass
     
     def _play_audio_on_computer(self, audio_file):
-        """Toca áudio no computador usando pydub + pyaudio. Retorna a duração do áudio em segundos."""
+        """Plays audio on the computer using pydub + pyaudio. Returns the audio duration in seconds."""
         try:
             from pydub import AudioSegment
             from pydub.playback import play
             import pyaudio
             
-            # Carregar e tocar áudio
+            # Load and play audio
             audio = AudioSegment.from_file(audio_file)
-            duration_seconds = len(audio) / 1000.0  # pydub retorna duração em milissegundos
+            duration_seconds = len(audio) / 1000.0  # pydub returns duration in milliseconds
             
-            # Toca o áudio (bloqueia até terminar)
+            # Play the audio (blocks until finished)
             play(audio)
             
             return duration_seconds
             
         except Exception as e:
-            LOG.add(f"[cartesia] erro ao tocar áudio: {e}")
-            # Fallback: usar sistema operacional (bloqueia até terminar)
+            LOG.add(f"[cartesia] error playing audio: {e}")
+            # Fallback: use the operating system (blocks until finished)
             try:
                 import platform
                 import subprocess
                 
-                # Calcula duração usando ffprobe ou estimativa
+                # Compute duration using ffprobe or an estimate
                 duration_seconds = 0.0
                 try:
                     from pydub import AudioSegment
@@ -440,22 +441,22 @@ class ConversationManager:
                     pass
                 
                 if platform.system() == "Darwin":  # macOS
-                    # afplay bloqueia até terminar
+                    # afplay blocks until finished
                     subprocess.run(["afplay", audio_file], check=True)
                 elif platform.system() == "Linux":
-                    # aplay bloqueia até terminar
+                    # aplay blocks until finished
                     subprocess.run(["aplay", audio_file], check=True)
                 elif platform.system() == "Windows":
-                    # start não bloqueia, então usamos uma alternativa
+                    # start does not block, so use an alternative
                     import winsound
                     winsound.PlaySound(audio_file, winsound.SND_FILENAME)
                 
                 return duration_seconds
             except Exception as fallback_error:
-                LOG.add(f"[cartesia] erro no fallback de áudio: {fallback_error}")
+                LOG.add(f"[cartesia] audio fallback error: {fallback_error}")
                 return 0.0
 
-# Instância global do gerenciador de conversação
+# Global conversation manager instance
 CONVERSATION_MANAGER = ConversationManager()
 
 class ActionScanner:
@@ -471,7 +472,7 @@ class ActionScanner:
 
     def start(self, params: Dict[str, Any]):
         if self.running:
-            raise RuntimeError("Scanner já está em execução")
+            raise RuntimeError("Scanner is already running")
         self.stop_flag = False
         self.settings = params
         if params.get("resume"):
@@ -488,11 +489,11 @@ class ActionScanner:
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
         self.running = True
-        LOG.add("[scanner] iniciado")
+        LOG.add("[scanner] started")
 
     def stop(self):
         if self.running:
-            LOG.add("[scanner] solicitando parada...")
+            LOG.add("[scanner] requesting stop...")
             self.stop_flag = True
 
     def status(self) -> Dict[str, Any]:
@@ -515,7 +516,7 @@ class ActionScanner:
                     for sub in range(self.current_state["subindex"], params["subindex_end"] + 1):
                         for spec in range(self.current_state["specific"], params["specific_end"] + 1):
                             if self.stop_flag:
-                                LOG.add("[scanner] parada solicitada, salvando estado...")
+                                LOG.add("[scanner] stop requested, saving state...")
                                 save_scan_state({
                                     "input": inp,
                                     "index": idx,
@@ -526,14 +527,14 @@ class ActionScanner:
                                 return
                             combo = {"input": inp, "index": idx, "subindex": sub, "specific": spec}
                             self.current_state = combo
-                            LOG.add(f"[scanner] testando {combo}")
+                            LOG.add(f"[scanner] testing {combo}")
                             self._execute_combo(combo)
                             time.sleep(params["cooldown"])
                             self.processed += 1
                             if params["silence_check"]:
                                 self.last_volume = measure_environment_volume(params["silence_window"])
                                 if self.last_volume < params["silence_threshold"]:
-                                    LOG.add(f"[scanner] 🔇 possível silêncio! volume={self.last_volume:.1f}")
+                                    LOG.add(f"[scanner] 🔇 possible silence! volume={self.last_volume:.1f}")
                                     append_silent_candidate(combo, notes=f"volume={self.last_volume:.1f}")
                                     self.last_silent = list_silent_candidates()
                             next_state = {
@@ -548,9 +549,9 @@ class ActionScanner:
                         self.current_state["specific"] = params["specific_start"]
                     self.current_state["subindex"] = params["subindex_start"]
                 self.current_state["index"] = params["index_start"]
-            LOG.add("[scanner] varredura concluída!")
+            LOG.add("[scanner] scan complete!")
         except Exception as e:
-            LOG.add(f"[scanner] erro: {e}")
+            LOG.add(f"[scanner] error: {e}")
             import traceback
             LOG.add(traceback.format_exc())
         finally:
@@ -570,79 +571,79 @@ ACTION_SCANNER = ActionScanner()
 # ----------------- Wake Word Detection -----------------
 
 class WakeWordDetector:
-    """Detecta a palavra-chave usando Porcupine e dispara ação aleatória"""
+    """Detects the wake word using Porcupine and fires a random action"""
     
     def __init__(self):
         self.running = False
-        self.paused = False  # Flag para pausar temporariamente durante conversação
+        self.paused = False  # Flag to pause temporarily during conversation
         self.thread = None
         self.porcupine = None
         self.audio_stream = None
-        self.pa = None  # Referência ao PyAudio para poder fechar/reabrir stream
+        self.pa = None  # PyAudio reference so the stream can be closed/reopened
         
     def start(self):
-        """Inicia o detector em uma thread separada"""
+        """Starts the detector in a separate thread"""
         if not PORCUPINE_ENABLED:
-            LOG.add("[wake-word] detector desabilitado (PORCUPINE_ENABLED=false)")
+            LOG.add("[wake-word] detector disabled (PORCUPINE_ENABLED=false)")
             return
             
         if not PORCUPINE_ACCESS_KEY:
-            LOG.add("[wake-word] ERRO: PORCUPINE_ACCESS_KEY não configurada")
-            LOG.add("[wake-word] Obtenha sua access key em: https://console.picovoice.ai/")
+            LOG.add("[wake-word] ERROR: PORCUPINE_ACCESS_KEY not configured")
+            LOG.add("[wake-word] Get your access key at: https://console.picovoice.ai/")
             return
         
         if self.running:
-            LOG.add("[wake-word] detector já está rodando")
+            LOG.add("[wake-word] detector is already running")
             return
         
-        # Mostra qual modo está ativo
+        # Show which mode is active
         if OPENAI_ENABLED and OPENAI_API_KEY:
             LOG.add("[wake-word] ========================================")
-            LOG.add("[wake-word] 🤖 MODO OPENAI ATIVO")
-            LOG.add("[wake-word] Após wake word: grava → OpenAI → resposta")
-            LOG.add(f"[wake-word] Tempo de gravação: {CONVERSATION_TIMEOUT} segundos")
+            LOG.add("[wake-word] 🤖 OPENAI MODE ACTIVE")
+            LOG.add("[wake-word] After wake word: record → OpenAI → response")
+            LOG.add(f"[wake-word] Recording time: {CONVERSATION_TIMEOUT} seconds")
             LOG.add("[wake-word] ========================================")
         else:
             LOG.add("[wake-word] ========================================")
-            LOG.add("[wake-word] 🎲 MODO SIMPLES ATIVO")
-            LOG.add("[wake-word] Após wake word: apenas ação aleatória")
+            LOG.add("[wake-word] 🎲 SIMPLE MODE ACTIVE")
+            LOG.add("[wake-word] After wake word: random action only")
             if not OPENAI_API_KEY:
-                LOG.add("[wake-word] Para ativar OpenAI: configure OPENAI_API_KEY no .env")
+                LOG.add("[wake-word] To enable OpenAI: set OPENAI_API_KEY in .env")
             if not OPENAI_ENABLED:
-                LOG.add("[wake-word] Para ativar OpenAI: configure OPENAI_ENABLED=true no .env")
+                LOG.add("[wake-word] To enable OpenAI: set OPENAI_ENABLED=true in .env")
             LOG.add("[wake-word] ========================================")
             
         self.running = True
         self.thread = threading.Thread(target=self._run_detector, daemon=True)
         self.thread.start()
-        LOG.add(f"[wake-word] detector iniciado, aguardando palavra '{PORCUPINE_KEYWORD}'...")
+        LOG.add(f"[wake-word] detector started, waiting for word '{PORCUPINE_KEYWORD}'...")
     
     def pause(self):
-        """Pausa temporariamente o detector (ex: durante conversação)"""
+        """Temporarily pauses the detector (e.g. during conversation)"""
         if not self.running:
             return
         if self.paused:
             return
         self.paused = True
-        LOG.add("[wake-word] ⏸ Detector pausado temporariamente")
-        # Fecha o stream de áudio para evitar conflitos
+        LOG.add("[wake-word] ⏸ Detector paused temporarily")
+        # Close the audio stream to avoid conflicts
         if self.audio_stream:
             try:
                 self.audio_stream.stop_stream()
                 self.audio_stream.close()
                 self.audio_stream = None
             except Exception as e:
-                LOG.add(f"[wake-word] ⚠️ Erro ao fechar stream ao pausar: {e}")
+                LOG.add(f"[wake-word] ⚠️ Error closing stream while pausing: {e}")
     
     def resume(self):
-        """Retoma o detector após pausa"""
+        """Resumes the detector after a pause"""
         if not self.running:
             return
         if not self.paused:
             return
         self.paused = False
-        LOG.add("[wake-word] ▶ Retomando detector...")
-        # Reabre o stream de áudio
+        LOG.add("[wake-word] ▶ Resuming detector...")
+        # Reopen the audio stream
         if self.pa and self.porcupine:
             try:
                 import pyaudio
@@ -653,18 +654,18 @@ class WakeWordDetector:
                     input=True,
                     frames_per_buffer=self.porcupine.frame_length
                 )
-                LOG.add("[wake-word] ✓ Stream de áudio reaberto - detector ativo novamente")
+                LOG.add("[wake-word] ✓ Audio stream reopened - detector active again")
             except Exception as e:
-                LOG.add(f"[wake-word] ⚠️ Erro ao reabrir stream: {e}")
-                # Se falhar, tenta reiniciar completamente
-                LOG.add("[wake-word] 🔄 Reiniciando detector completamente...")
+                LOG.add(f"[wake-word] ⚠️ Error reopening stream: {e}")
+                # If it fails, try a full restart
+                LOG.add("[wake-word] 🔄 Restarting detector completely...")
                 self.stop()
                 import time
-                time.sleep(0.5)  # Pequena pausa antes de reiniciar
+                time.sleep(0.5)  # Small pause before restarting
                 self.start()
     
     def stop(self):
-        """Para o detector"""
+        """Stops the detector"""
         if not self.running:
             return
             
@@ -672,10 +673,10 @@ class WakeWordDetector:
         self.paused = False
         if self.thread:
             self.thread.join(timeout=2)
-        LOG.add("[wake-word] detector parado")
+        LOG.add("[wake-word] detector stopped")
     
     def _run_detector(self):
-        """Loop principal do detector (roda em thread separada)"""
+        """Main detector loop (runs in a separate thread)"""
         pa = None
         try:
             import pvporcupine
@@ -683,33 +684,33 @@ class WakeWordDetector:
             import struct
             import numpy as np
             
-            LOG.add("[wake-word] iniciando detector...")
+            LOG.add("[wake-word] starting detector...")
             
-            # Inicializa Porcupine com palavra-chave
+            # Initialize Porcupine with the wake word
             keywords = [PORCUPINE_KEYWORD]
             
-            LOG.add(f"[wake-word] criando instância Porcupine para palavra: '{PORCUPINE_KEYWORD}'")
+            LOG.add(f"[wake-word] creating Porcupine instance for word: '{PORCUPINE_KEYWORD}'")
             self.porcupine = pvporcupine.create(
                 access_key=PORCUPINE_ACCESS_KEY,
                 keywords=keywords
             )
             
-            LOG.add(f"[wake-word] Porcupine criado com sucesso")
+            LOG.add(f"[wake-word] Porcupine created successfully")
             LOG.add(f"[wake-word] Sample rate: {self.porcupine.sample_rate} Hz")
             LOG.add(f"[wake-word] Frame length: {self.porcupine.frame_length}")
             
-            # Inicializa PyAudio
+            # Initialize PyAudio
             pa = pyaudio.PyAudio()
-            self.pa = pa  # Salva referência para poder reabrir stream depois
+            self.pa = pa  # Save reference so the stream can be reopened later
             
-            # Lista dispositivos de áudio disponíveis
-            LOG.add(f"[wake-word] dispositivos de áudio disponíveis:")
+            # List available audio devices
+            LOG.add(f"[wake-word] available audio devices:")
             for i in range(pa.get_device_count()):
                 info = pa.get_device_info_by_index(i)
                 if info['maxInputChannels'] > 0:
-                    LOG.add(f"[wake-word]   [{i}] {info['name']} (canais: {info['maxInputChannels']})")
+                    LOG.add(f"[wake-word]   [{i}] {info['name']} (channels: {info['maxInputChannels']})")
             
-            LOG.add("[wake-word] abrindo stream de áudio...")
+            LOG.add("[wake-word] opening audio stream...")
             self.audio_stream = pa.open(
                 rate=self.porcupine.sample_rate,
                 channels=1,
@@ -718,33 +719,33 @@ class WakeWordDetector:
                 frames_per_buffer=self.porcupine.frame_length
             )
             
-            LOG.add(f"[wake-word] ✓ DETECTOR ATIVO - Escutando por '{PORCUPINE_KEYWORD}'")
-            LOG.add(f"[wake-word] Fale claramente e com volume adequado...")
+            LOG.add(f"[wake-word] ✓ DETECTOR ACTIVE - Listening for '{PORCUPINE_KEYWORD}'")
+            LOG.add(f"[wake-word] Speak clearly and at a proper volume...")
             
-            # Define antena como roxa quando está esperando wake word
+            # Set antenna to purple while waiting for the wake word
             try:
                 loop_color = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop_color)
                 loop_color.run_until_complete(CTRL.set_color(128, 0, 128))  # Purple
                 loop_color.close()
-                LOG.add("[wake-word] 🟣 Antena definida como roxa (aguardando wake word)")
+                LOG.add("[wake-word] 🟣 Antenna set to purple (waiting for wake word)")
             except Exception as e:
-                LOG.add(f"[wake-word] ⚠️ Erro ao definir cor da antena: {e}")
+                LOG.add(f"[wake-word] ⚠️ Error setting antenna color: {e}")
             
             frame_count = 0
             last_volume_log = 0
             
             while self.running:
                 try:
-                    # Se estiver pausado, aguarda um pouco e continua verificando
+                    # If paused, wait a bit and keep checking
                     if self.paused:
                         import time
-                        time.sleep(0.1)  # Aguarda 100ms quando pausado
+                        time.sleep(0.1)  # Wait 100ms when paused
                         continue
                     
-                    # Verifica se o stream está aberto
+                    # Check whether the stream is open
                     if not self.audio_stream:
-                        # Se não há stream mas não está pausado, tenta reabrir
+                        # No stream and not paused: try to reopen
                         if self.pa and self.porcupine:
                             try:
                                 self.audio_stream = self.pa.open(
@@ -754,53 +755,53 @@ class WakeWordDetector:
                                     input=True,
                                     frames_per_buffer=self.porcupine.frame_length
                                 )
-                                LOG.add("[wake-word] ✓ Stream de áudio reaberto")
+                                LOG.add("[wake-word] ✓ Audio stream reopened")
                             except Exception as stream_error:
-                                LOG.add(f"[wake-word] ⚠️ Erro ao reabrir stream: {stream_error}")
+                                LOG.add(f"[wake-word] ⚠️ Error reopening stream: {stream_error}")
                                 import time
-                                time.sleep(1.0)  # Aguarda antes de tentar novamente
+                                time.sleep(1.0)  # Wait before trying again
                                 continue
                         else:
                             import time
                             time.sleep(0.5)
                             continue
                     
-                    # Lê áudio do microfone
+                    # Read audio from the microphone
                     pcm = self.audio_stream.read(self.porcupine.frame_length, exception_on_overflow=False)
                     pcm = struct.unpack_from("h" * self.porcupine.frame_length, pcm)
                     
-                    # Calcula volume do áudio (para debug)
+                    # Compute audio volume (for debug)
                     frame_count += 1
-                    if frame_count % 50 == 0:  # Log a cada 50 frames (~1.5 segundos)
+                    if frame_count % 50 == 0:  # Log every 50 frames (~1.5 seconds)
                         audio_array = np.array(pcm, dtype=np.int16)
                         volume = np.abs(audio_array).mean()
                         if frame_count - last_volume_log >= 50:
-                            LOG.add(f"[wake-word] 🎤 capturando áudio... (volume médio: {int(volume)})")
+                            LOG.add(f"[wake-word] 🎤 capturing audio... (average volume: {int(volume)})")
                             last_volume_log = frame_count
                     
-                    # Processa áudio e detecta palavra-chave
+                    # Process audio and detect the wake word
                     keyword_index = self.porcupine.process(pcm)
                     
                     if keyword_index >= 0:
-                        LOG.add(f"[wake-word] ✓✓✓ PALAVRA DETECTADA: '{keywords[keyword_index]}'! ✓✓✓")
+                        LOG.add(f"[wake-word] ✓✓✓ WORD DETECTED: '{keywords[keyword_index]}'! ✓✓✓")
                         
-                        # Se OpenAI estiver habilitado, inicia conversação
+                        # If OpenAI is enabled, start a conversation
                         if OPENAI_ENABLED and OPENAI_API_KEY:
-                            LOG.add("[wake-word] 🤖 Iniciando conversação com OpenAI...")
+                            LOG.add("[wake-word] 🤖 Starting conversation with OpenAI...")
                             self._trigger_conversation()
                         else:
-                            # Fallback: dispara ação aleatória
-                            LOG.add("[wake-word] 🎲 Disparando ação aleatória...")
+                            # Fallback: fire a random action
+                            LOG.add("[wake-word] 🎲 Firing random action...")
                             self._trigger_random_action()
                         
-                        # Pequena pausa para não detectar múltiplas vezes
+                        # Small pause to avoid detecting multiple times
                         import time
                         time.sleep(2.0)
                         
                 except Exception as read_error:
-                    if self.running:  # Só loga se ainda estiver rodando
-                        LOG.add(f"[wake-word] erro ao ler/processar áudio: {read_error}")
-                        # Se o erro for relacionado ao stream, tenta reabrir
+                    if self.running:  # Only log if still running
+                        LOG.add(f"[wake-word] error reading/processing audio: {read_error}")
+                        # If the error is stream-related, try to reopen
                         if "stream" in str(read_error).lower() or "device" in str(read_error).lower():
                             if self.audio_stream:
                                 try:
@@ -810,38 +811,38 @@ class WakeWordDetector:
                                     pass
                                 self.audio_stream = None
                             import time
-                            time.sleep(1.0)  # Aguarda antes de tentar reabrir
+                            time.sleep(1.0)  # Wait before trying to reopen
                     
         except ImportError as e:
-            LOG.add(f"[wake-word] ❌ erro ao importar bibliotecas: {e}")
-            LOG.add("[wake-word] instale com: pip install pvporcupine pyaudio")
+            LOG.add(f"[wake-word] ❌ error importing libraries: {e}")
+            LOG.add("[wake-word] install with: pip install pvporcupine pyaudio")
         except Exception as e:
-            LOG.add(f"[wake-word] ❌ erro no detector: {e}")
+            LOG.add(f"[wake-word] ❌ detector error: {e}")
             import traceback
             LOG.add(f"[wake-word] traceback: {traceback.format_exc()}")
         finally:
             # Cleanup
-            LOG.add("[wake-word] limpando recursos...")
+            LOG.add("[wake-word] releasing resources...")
             if self.audio_stream:
                 try:
                     self.audio_stream.stop_stream()
                     self.audio_stream.close()
-                    LOG.add("[wake-word] stream de áudio fechado")
+                    LOG.add("[wake-word] audio stream closed")
                 except:
                     pass
             if pa:
                 try:
                     pa.terminate()
-                    LOG.add("[wake-word] PyAudio terminado")
+                    LOG.add("[wake-word] PyAudio terminated")
                 except:
                     pass
             if self.porcupine:
                 try:
                     self.porcupine.delete()
-                    LOG.add("[wake-word] Porcupine deletado")
+                    LOG.add("[wake-word] Porcupine deleted")
                 except:
                     pass
-            # Reset antena quando detector para (opcional - pode manter roxa)
+            # Reset antenna when the detector stops (optional - can keep purple)
             # try:
             #     loop_reset = asyncio.new_event_loop()
             #     asyncio.set_event_loop(loop_reset)
@@ -849,45 +850,45 @@ class WakeWordDetector:
             #     loop_reset.close()
             # except:
             #     pass
-            LOG.add("[wake-word] detector parado completamente")
+            LOG.add("[wake-word] detector stopped completely")
     
     def _trigger_conversation(self):
-        """Inicia conversação com OpenAI quando palavra é detectada"""
+        """Starts the OpenAI conversation when the word is detected"""
         try:
-            # Pausa o detector para evitar conflitos de áudio
+            # Pause the detector to avoid audio conflicts
             self.pause()
             
-            # Cria um novo event loop para a thread
+            # Create a new event loop for the thread
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             
-            # Executa a conversação
+            # Run the conversation
             loop.run_until_complete(CONVERSATION_MANAGER.handle_conversation())
             
             loop.close()
             
-            # Retoma o detector após a conversação terminar
+            # Resume the detector after the conversation ends
             self.resume()
         except Exception as e:
-            LOG.add(f"[wake-word] erro ao iniciar conversação: {e}")
-            # Garante que o detector seja retomado mesmo em caso de erro
+            LOG.add(f"[wake-word] error starting conversation: {e}")
+            # Make sure the detector is resumed even on error
             self.resume()
     
     def _trigger_random_action(self):
-        """Dispara ação aleatória quando palavra é detectada"""
+        """Fires a random action when the word is detected"""
         try:
-            # Cria um novo event loop para a thread
+            # Create a new event loop for the thread
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             
-            # Executa a ação aleatória
+            # Run the random action
             loop.run_until_complete(CTRL.random_action())
             
             loop.close()
         except Exception as e:
-            LOG.add(f"[wake-word] erro ao disparar ação: {e}")
+            LOG.add(f"[wake-word] error firing action: {e}")
 
-# ----------------- Camada de controle -----------------
+# ----------------- Control layer -----------------
 
 class Log:
     def __init__(self):
@@ -914,12 +915,12 @@ class SimulatedFurby:
         await asyncio.sleep(0.2)
         self.connected = True
         self.address = address or "FA:KE:FU:RB:YY:00"
-        LOG.add(f"[sim] conectado ao Furby simulado @ {self.address}")
+        LOG.add(f"[sim] connected to simulated Furby @ {self.address}")
 
     async def disconnect(self):
         if self.connected:
             self.connected = False
-            LOG.add("[sim] desconectado")
+            LOG.add("[sim] disconnected")
 
     async def set_antenna_color(self, r: int, g: int, b: int):
         LOG.add(f"[sim] antena RGB=({r},{g},{b})")
@@ -928,30 +929,30 @@ class SimulatedFurby:
         LOG.add(f"[sim] action input={input}, index={index}, subindex={subindex}, specific={specific}")
 
     async def play_wav(self, wav_path: str):
-        LOG.add(f"[sim] [audio] simulando toque de áudio: {Path(wav_path).name}")
+        LOG.add(f"[sim] [audio] simulating audio playback: {Path(wav_path).name}")
 
 class RealFurby:
     def __init__(self):
         if _pyfluff is None:
-            raise RuntimeError("PyFluff não carregado")
+            raise RuntimeError("PyFluff not loaded")
         self._furby = _pyfluff()
         self.connected = False
         self.address: Optional[str] = None
 
     async def connect(self, address: Optional[str] = None):
-        # PyFluff consegue descobrir sozinho; address é opcional
+        # PyFluff can discover it on its own; address is optional
         if address is None:
             await self._furby.connect()
         else:
             await self._furby.connect(address=address)
         self.connected = True
         self.address = address
-        LOG.add("[real] conectado ao Furby via PyFluff")
+        LOG.add("[real] connected to Furby via PyFluff")
 
     async def disconnect(self):
         await self._furby.disconnect()
         self.connected = False
-        LOG.add("[real] desconectado")
+        LOG.add("[real] disconnected")
 
     async def set_antenna_color(self, r: int, g: int, b: int):
         await self._furby.set_antenna_color(r, g, b)
@@ -963,85 +964,85 @@ class RealFurby:
 
     async def play_wav(self, wav_path: str):
         if not os.path.exists(wav_path):
-            raise FileNotFoundError(f"Arquivo não encontrado: {wav_path}")
+            raise FileNotFoundError(f"File not found: {wav_path}")
         
-        LOG.add(f"[audio] carregando {wav_path}...")
+        LOG.add(f"[audio] loading {wav_path}...")
         
-        # Verifica se já é A18
+        # Check whether it is already A18
         is_a18 = is_a18_file(wav_path)
         a18_path = None
         
         try:
-            # Converte WAV para A18 se necessário
+            # Convert WAV to A18 if needed
             if not is_a18:
-                LOG.add("[audio] convertendo WAV para A18...")
+                LOG.add("[audio] converting WAV to A18...")
                 try:
                     a18_path = convert_wav_to_a18(wav_path)
-                    LOG.add(f"[audio] conversão concluída: {Path(a18_path).name}")
+                    LOG.add(f"[audio] conversion complete: {Path(a18_path).name}")
                 except Exception as e:
-                    LOG.add(f"[audio] erro na conversão: {e}")
-                    raise RuntimeError(f"Erro ao converter WAV para A18: {e}")
+                    LOG.add(f"[audio] conversion error: {e}")
+                    raise RuntimeError(f"Error converting WAV to A18: {e}")
             else:
                 a18_path = wav_path
-                LOG.add("[audio] arquivo já está em formato A18")
+                LOG.add("[audio] file is already in A18 format")
             
-            # Verifica se está conectado
+            # Check whether connected
             if not self.connected:
-                raise RuntimeError("Furby não está conectado. Conecte antes de tocar áudio.")
+                raise RuntimeError("Furby is not connected. Connect before playing audio.")
             
-            # Tenta diferentes métodos de upload
+            # Try different upload methods
             methods_tried = []
             
-            # Método 1: play_sound_file (PyFluff v0.3+)
+            # Method 1: play_sound_file (PyFluff v0.3+)
             if hasattr(self._furby, 'play_sound_file'):
                 try:
-                    LOG.add("[audio] tentando play_sound_file...")
+                    LOG.add("[audio] trying play_sound_file...")
                     await self._furby.play_sound_file(a18_path if is_a18 else wav_path)
-                    LOG.add(f"[audio] áudio enviado via play_sound_file: {Path(a18_path).name}")
+                    LOG.add(f"[audio] audio sent via play_sound_file: {Path(a18_path).name}")
                     return
                 except Exception as e:
                     methods_tried.append(f"play_sound_file: {e}")
-                    LOG.add(f"[audio] play_sound_file falhou: {e}")
+                    LOG.add(f"[audio] play_sound_file failed: {e}")
             
-            # Método 2: upload_and_play_sound
+            # Method 2: upload_and_play_sound
             if hasattr(self._furby, 'upload_and_play_sound'):
                 try:
-                    LOG.add("[audio] tentando upload_and_play_sound...")
+                    LOG.add("[audio] trying upload_and_play_sound...")
                     await self._furby.upload_and_play_sound(a18_path)
-                    LOG.add(f"[audio] áudio enviado via upload_and_play_sound")
+                    LOG.add(f"[audio] audio sent via upload_and_play_sound")
                     return
                 except Exception as e:
                     methods_tried.append(f"upload_and_play_sound: {e}")
-                    LOG.add(f"[audio] upload_and_play_sound falhou: {e}")
+                    LOG.add(f"[audio] upload_and_play_sound failed: {e}")
             
-            # Método 3: Upload via BLE usando client/device do PyFluff
-            # Tenta fazer upload direto do arquivo A18 via características BLE
+            # Method 3: Upload via BLE using PyFluff's client/device
+            # Tries to upload the A18 file directly via BLE characteristics
             if hasattr(self._furby, 'client') and self._furby.client:
                 try:
-                    LOG.add("[audio] tentando upload via client BLE...")
+                    LOG.add("[audio] trying upload via BLE client...")
                     await self._upload_a18_via_ble(a18_path)
-                    LOG.add(f"[audio] áudio enviado via BLE client")
+                    LOG.add(f"[audio] audio sent via BLE client")
                     return
                 except Exception as e:
                     methods_tried.append(f"BLE client upload: {e}")
-                    LOG.add(f"[audio] upload via BLE client falhou: {e}")
+                    LOG.add(f"[audio] upload via BLE client failed: {e}")
             
-            # Se nenhum método funcionou
+            # If no method worked
             error_msg = (
-                "Não foi possível enviar o áudio ao Furby.\n\n"
-                "Métodos tentados:\n" + "\n".join(f"  - {m}" for m in methods_tried) + "\n\n"
-                "Alternativas:\n"
-                "1. Use trigger_action com índices de som (ex: input=1, index=20-30)\n"
-                "2. Verifique se o Furby está conectado\n"
-                "3. Tente usar um arquivo A18 já convertido\n\n"
-                "Nota: Para conversão completa WAV → A18, pode ser necessário usar "
-                "ferramentas externas ou o projeto ctxis/Furby no Windows."
+                "Could not send the audio to the Furby.\n\n"
+                "Methods tried:\n" + "\n".join(f"  - {m}" for m in methods_tried) + "\n\n"
+                "Alternatives:\n"
+                "1. Use trigger_action with sound indices (e.g. input=1, index=20-30)\n"
+                "2. Check that the Furby is connected\n"
+                "3. Try using an already-converted A18 file\n\n"
+                "Note: For full WAV → A18 conversion you may need "
+                "external tools or the ctxis/Furby project on Windows."
             )
-            LOG.add(f"[audio] ERRO: {error_msg}")
+            LOG.add(f"[audio] ERROR: {error_msg}")
             raise RuntimeError(error_msg)
             
         finally:
-            # Limpa arquivo temporário A18 se foi criado
+            # Remove the temporary A18 file if one was created
             if a18_path and a18_path != wav_path and os.path.exists(a18_path):
                 try:
                     os.unlink(a18_path)
@@ -1050,30 +1051,30 @@ class RealFurby:
     
     async def _upload_a18_via_ble(self, a18_path: str):
         """
-        Tenta fazer upload do arquivo A18 via BLE usando características do PyFluff.
-        Esta é uma implementação experimental baseada no protocolo BLE do Furby.
+        Tries to upload the A18 file via BLE using PyFluff characteristics.
+        This is an experimental implementation based on the Furby BLE protocol.
         """
         if not hasattr(self._furby, 'client') or not self._furby.client:
-            raise RuntimeError("Client BLE não disponível")
+            raise RuntimeError("BLE client not available")
         
-        # Lê o arquivo A18
+        # Read the A18 file
         with open(a18_path, 'rb') as f:
             a18_data = f.read()
         
-        # UUIDs conhecidos do Furby Connect (podem variar)
-        # Estes são valores comuns para características de upload de arquivo
-        FILE_UPLOAD_CHAR_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"  # Exemplo
+        # Known Furby Connect UUIDs (may vary)
+        # These are common values for file upload characteristics
+        FILE_UPLOAD_CHAR_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"  # Example
         
-        # Tenta escrever em chunks (BLE tem limite de tamanho por pacote)
-        chunk_size = 20  # Tamanho típico de chunk BLE
+        # Try writing in chunks (BLE has a per-packet size limit)
+        chunk_size = 20  # Typical BLE chunk size
         
-        LOG.add(f"[audio] enviando {len(a18_data)} bytes em chunks de {chunk_size}...")
+        LOG.add(f"[audio] sending {len(a18_data)} bytes in chunks of {chunk_size}...")
         
-        # Esta é uma implementação básica - pode precisar de ajustes
-        # baseado na implementação real do PyFluff
+        # This is a basic implementation - may need adjustments
+        # based on PyFluff's real implementation
         raise NotImplementedError(
-            "Upload via BLE direto ainda não está totalmente implementado. "
-            "Use trigger_action ou aguarde suporte completo no PyFluff."
+            "Direct BLE upload is not fully implemented yet. "
+            "Use trigger_action or wait for full support in PyFluff."
         )
 
 class Controller:
@@ -1083,25 +1084,25 @@ class Controller:
         self.lock = asyncio.Lock()
 
     async def scan(self) -> List[Dict[str, Any]]:
-        # Avisa se está conectado (dispositivos conectados podem não aparecer no scan)
+        # Warn if connected (connected devices may not appear in the scan)
         if self.device.connected:
-            LOG.add("[scan] AVISO: Furby está conectado. Dispositivos conectados podem não aparecer no scan.")
-            LOG.add("[scan] Se não encontrar o Furby, desconecte primeiro e tente novamente.")
+            LOG.add("[scan] WARNING: Furby is connected. Connected devices may not appear in the scan.")
+            LOG.add("[scan] If the Furby is not found, disconnect first and try again.")
         
-        LOG.add("[scan] procurando dispositivos BLE…")
+        LOG.add("[scan] looking for BLE devices…")
         try:
-            LOG.add("[scan] iniciando descoberta (timeout: 5s)...")
+            LOG.add("[scan] starting discovery (timeout: 5s)...")
             devices = await BleakScanner.discover(timeout=5.0)
-            LOG.add(f"[scan] total de dispositivos BLE encontrados: {len(devices)}")
+            LOG.add(f"[scan] total BLE devices found: {len(devices)}")
             
-            # Log todos os dispositivos encontrados para debug
-            for d in devices[:10]:  # Limita a 10 para não poluir o log
-                name = d.name or "Sem nome"
-                LOG.add(f"[scan] dispositivo: {name} @ {d.address}")
+            # Log all found devices for debug
+            for d in devices[:10]:  # Limit to 10 to keep the log clean
+                name = d.name or "No name"
+                LOG.add(f"[scan] device: {name} @ {d.address}")
                 
         except Exception as e:
-            LOG.add(f"[scan] ERRO: {e}")
-            LOG.add(f"[scan] tipo do erro: {type(e).__name__}")
+            LOG.add(f"[scan] ERROR: {e}")
+            LOG.add(f"[scan] error type: {type(e).__name__}")
             import traceback
             LOG.add(f"[scan] traceback: {traceback.format_exc()}")
             devices = []
@@ -1112,16 +1113,16 @@ class Controller:
             if name and ("Furby" in name or "Furby Connect" in name or "BlueFur" in name):
                 items.append({"name": d.name, "address": d.address})
         
-        # No simulado, garante uma entrada fake para testes
+        # In simulated mode, guarantee one fake entry for tests
         if MOCK_MODE and not items:
-            items.append({"name": "Furby Simulado", "address": "FA:KE:FU:RB:YY:00"})
+            items.append({"name": "Simulated Furby", "address": "FA:KE:FU:RB:YY:00"})
         
-        LOG.add(f"[scan] Furbies encontrados: {len(items)}")
+        LOG.add(f"[scan] Furbies found: {len(items)}")
         if items:
             for item in items:
                 LOG.add(f"[scan]   - {item['name']} @ {item['address']}")
         else:
-            LOG.add("[scan] Nenhum Furby encontrado. Verifique se está ligado e próximo.")
+            LOG.add("[scan] No Furby found. Check that it is on and nearby.")
         
         return items
 
@@ -1135,29 +1136,29 @@ class Controller:
                 if self.device.connected:
                     await self.device.disconnect()
             except Exception as e:
-                LOG.add(f"[disconnect] erro ao desconectar: {e}")
-                # Força limpeza do estado mesmo se houver erro
+                LOG.add(f"[disconnect] error disconnecting: {e}")
+                # Force state cleanup even on error
                 self.device.connected = False
                 self.device.address = None
 
     async def reset(self):
-        """Desconecta e limpa o estado completamente"""
+        """Disconnects and clears the state completely"""
         async with self.lock:
             try:
                 if self.device.connected:
                     await self.device.disconnect()
             except Exception as e:
-                LOG.add(f"[reset] erro ao desconectar: {e}")
+                LOG.add(f"[reset] error disconnecting: {e}")
             finally:
-                # Força limpeza do estado
+                # Force state cleanup
                 self.device.connected = False
                 self.device.address = None
-                LOG.add("[reset] estado resetado")
+                LOG.add("[reset] state reset")
 
     async def set_color(self, r: int, g: int, b: int):
         async with self.lock:
             if not (0 <= r <= 255 and 0 <= g <= 255 and 0 <= b <= 255):
-                raise ValueError("RGB entre 0 e 255")
+                raise ValueError("RGB between 0 and 255")
             await self.device.set_antenna_color(r, g, b)
 
     async def action(self, input: int, index: int, subindex: int, specific: int):
@@ -1169,9 +1170,9 @@ class Controller:
             await self.device.play_wav(wav_path)
     
     async def random_action(self):
-        """Dispara uma ação aleatória no Furby da lista de ações conhecidas"""
+        """Fires a random action on the Furby from the list of known actions"""
         async with self.lock:
-            # Lista de ações divertidas do Furby
+            # List of fun Furby actions
             actions = [
                 # Generic reactions (pets)
                 (1, 0, 0, 0), (1, 0, 0, 1), (1, 0, 0, 3), (1, 0, 0, 4),
@@ -1227,132 +1228,132 @@ class Controller:
                 (24, 3, 0, 0), (24, 3, 0, 2), (24, 3, 0, 6),
             ]
             
-            # Escolhe uma ação aleatória da lista
+            # Pick a random action from the list
             input_val, index_val, subindex_val, specific_val = random.choice(actions)
             
-            LOG.add(f"[random] 🎲 Ação aleatória: input={input_val}, index={index_val}, subindex={subindex_val}, specific={specific_val}")
+            LOG.add(f"[random] 🎲 Random action: input={input_val}, index={index_val}, subindex={subindex_val}, specific={specific_val}")
             await self.device.trigger_action(input_val, index_val, subindex_val, specific_val)
 
 CTRL = Controller()
 
-# Instância global do detector de wake word (criada depois do CTRL)
+# Global wake word detector instance (created after CTRL)
 WAKE_WORD_DETECTOR = WakeWordDetector()
 
 # ----------------- Auto-Connect Background Task -----------------
 
 class AutoConnectManager:
-    """Gerencia conexão automática - escaneia e conecta continuamente até conseguir"""
+    """Manages auto-connect - scans and connects continuously until it succeeds"""
     
     def __init__(self):
         self.running = False
         self.task: Optional[asyncio.Task] = None
     
     async def _auto_connect_loop(self):
-        """Loop que escaneia e tenta conectar continuamente"""
-        LOG.add("[auto-connect] 🔄 Iniciando loop de conexão automática...")
-        scan_interval = 5.0  # Escaneia a cada 5 segundos quando não conectado
+        """Loop that scans and tries to connect continuously"""
+        LOG.add("[auto-connect] 🔄 Starting auto-connect loop...")
+        scan_interval = 5.0  # Scans every 5 seconds when not connected
         was_connected = False  # Track previous connection state
         
         while self.running:
             try:
-                # Verifica se já está conectado
+                # Check whether already connected
                 if CTRL.device.connected:
-                    # Se acabou de conectar (transição de desconectado para conectado)
+                    # If it just connected (transition from disconnected to connected)
                     if not was_connected:
-                        LOG.add("[auto-connect] ✅ Furby conectado! Iniciando wake word detector...")
-                        # Inicia o wake word detector automaticamente
+                        LOG.add("[auto-connect] ✅ Furby connected! Starting wake word detector...")
+                        # Start the wake word detector automatically
                         WAKE_WORD_DETECTOR.start()
                         was_connected = True
-                    # Se já estava conectado, verifica se o wake word detector está rodando
+                    # If already connected, check the wake word detector is running
                     elif not WAKE_WORD_DETECTOR.running:
-                        LOG.add("[auto-connect] ⚠️ Wake word detector não está rodando. Tentando iniciar...")
+                        LOG.add("[auto-connect] ⚠️ Wake word detector is not running. Trying to start...")
                         WAKE_WORD_DETECTOR.start()
                     
-                    await asyncio.sleep(2.0)  # Verifica a cada 2 segundos quando conectado
+                    await asyncio.sleep(2.0)  # Check every 2 seconds when connected
                     continue
                 
-                # Não está conectado
+                # Not connected
                 if was_connected:
-                    LOG.add("[auto-connect] ⚠️ Furby desconectado. Parando wake word detector...")
+                    LOG.add("[auto-connect] ⚠️ Furby disconnected. Stopping wake word detector...")
                     WAKE_WORD_DETECTOR.stop()
                     was_connected = False
                 
-                # Tenta escanear e conectar
-                LOG.add("[auto-connect] 🔍 Não conectado. Escaneando dispositivos...")
+                # Try to scan and connect
+                LOG.add("[auto-connect] 🔍 Not connected. Scanning devices...")
                 
                 try:
                     devices = await CTRL.scan()
                     
                     if devices and len(devices) > 0:
-                        # Tenta conectar ao primeiro Furby encontrado ou ao endereço preferido
+                        # Try to connect to the first Furby found or the preferred address
                         target_address = None
                         
                         if PREFERRED_ADDRESS:
-                            # Procura pelo endereço preferido primeiro
+                            # Look for the preferred address first
                             for device in devices:
                                 if device.get("address") == PREFERRED_ADDRESS:
                                     target_address = PREFERRED_ADDRESS
                                     break
                         
-                        # Se não encontrou o preferido ou não há preferido, usa o primeiro
+                        # If the preferred one was not found or there is none, use the first
                         if not target_address and devices:
                             target_address = devices[0].get("address")
                         
                         if target_address:
-                            LOG.add(f"[auto-connect] 🔌 Tentando conectar ao Furby @ {target_address}...")
+                            LOG.add(f"[auto-connect] 🔌 Trying to connect to Furby @ {target_address}...")
                             try:
                                 await CTRL.connect(target_address)
                                 if CTRL.device.connected:
-                                    LOG.add(f"[auto-connect] ✅ Conectado com sucesso ao Furby @ {target_address}!")
-                                    # Inicia o wake word detector imediatamente após conexão
-                                    LOG.add("[auto-connect] 🎤 Iniciando wake word detector automaticamente...")
+                                    LOG.add(f"[auto-connect] ✅ Successfully connected to Furby @ {target_address}!")
+                                    # Start the wake word detector immediately after connecting
+                                    LOG.add("[auto-connect] 🎤 Starting wake word detector automatically...")
                                     WAKE_WORD_DETECTOR.start()
                                     was_connected = True
-                                    await asyncio.sleep(0.5)  # Pequena pausa antes de continuar
+                                    await asyncio.sleep(0.5)  # Small pause before continuing
                                     continue
                                 else:
-                                    LOG.add("[auto-connect] ⚠️ Tentativa de conexão falhou (sem erro)")
+                                    LOG.add("[auto-connect] ⚠️ Connection attempt failed (no error)")
                             except Exception as conn_error:
-                                LOG.add(f"[auto-connect] ⚠️ Erro ao conectar: {conn_error}")
+                                LOG.add(f"[auto-connect] ⚠️ Error connecting: {conn_error}")
                         else:
-                            LOG.add("[auto-connect] ⚠️ Nenhum endereço válido encontrado")
+                            LOG.add("[auto-connect] ⚠️ No valid address found")
                     else:
-                        LOG.add("[auto-connect] 🔍 Nenhum Furby encontrado no scan")
+                        LOG.add("[auto-connect] 🔍 No Furby found in scan")
                 
                 except Exception as scan_error:
-                    LOG.add(f"[auto-connect] ⚠️ Erro no scan: {scan_error}")
+                    LOG.add(f"[auto-connect] ⚠️ Scan error: {scan_error}")
                 
-                # Aguarda antes de tentar novamente
+                # Wait before trying again
                 await asyncio.sleep(scan_interval)
                 
             except asyncio.CancelledError:
-                LOG.add("[auto-connect] ⏹ Loop de conexão cancelado")
+                LOG.add("[auto-connect] ⏹ Connection loop cancelled")
                 raise
             except Exception as e:
-                LOG.add(f"[auto-connect] ❌ Erro no loop de conexão: {e}")
+                LOG.add(f"[auto-connect] ❌ Error in connection loop: {e}")
                 import traceback
                 LOG.add(f"[auto-connect] {traceback.format_exc()}")
                 await asyncio.sleep(scan_interval)
     
     def start(self):
-        """Inicia o loop de conexão automática"""
+        """Starts the auto-connect loop"""
         if self.running:
-            LOG.add("[auto-connect] ⚠️ Auto-connect já está rodando")
+            LOG.add("[auto-connect] ⚠️ Auto-connect is already running")
             return
         
         self.running = True
         self.task = asyncio.create_task(self._auto_connect_loop())
-        LOG.add("[auto-connect] ✅ Auto-connect iniciado")
+        LOG.add("[auto-connect] ✅ Auto-connect started")
     
     def stop(self):
-        """Para o loop de conexão automática"""
+        """Stops the auto-connect loop"""
         if not self.running:
             return
         
         self.running = False
         if self.task:
             self.task.cancel()
-        LOG.add("[auto-connect] ⏹ Auto-connect parado")
+        LOG.add("[auto-connect] ⏹ Auto-connect stopped")
 
 AUTO_CONNECT_MANAGER = AutoConnectManager()
 
@@ -1408,7 +1409,7 @@ async def api_connect(address: Optional[str] = None):
         await CTRL.connect(address)
         return {"ok": True, "address": address or PREFERRED_ADDRESS}
     except Exception as e:
-        LOG.add(f"[connect] erro: {e}")
+        LOG.add(f"[connect] error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/disconnect")
@@ -1417,17 +1418,17 @@ async def api_disconnect():
         await CTRL.disconnect()
         return {"ok": True}
     except Exception as e:
-        LOG.add(f"[disconnect] erro: {e}")
+        LOG.add(f"[disconnect] error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/reset")
 async def api_reset():
-    """Desconecta e reseta o estado completamente"""
+    """Disconnects and resets the state completely"""
     try:
         await CTRL.reset()
-        return {"ok": True, "message": "Estado resetado com sucesso"}
+        return {"ok": True, "message": "State reset successfully"}
     except Exception as e:
-        LOG.add(f"[reset] erro: {e}")
+        LOG.add(f"[reset] error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/antenna")
@@ -1436,7 +1437,7 @@ async def api_antenna(body: ColorBody):
         await CTRL.set_color(body.r, body.g, body.b)
         return {"ok": True}
     except Exception as e:
-        LOG.add(f"[antenna] erro: {e}")
+        LOG.add(f"[antenna] error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.post("/api/action")
@@ -1445,28 +1446,28 @@ async def api_action(body: ActionBody):
         await CTRL.action(body.input, body.index, body.subindex, body.specific)
         return {"ok": True}
     except Exception as e:
-        LOG.add(f"[action] erro: {e}")
+        LOG.add(f"[action] error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.post("/api/play-audio")
 async def api_play_audio(file: UploadFile = File(...)):
     try:
-        # Valida extensão do arquivo
+        # Validate file extension
         if not file.filename.lower().endswith('.wav'):
-            raise HTTPException(status_code=400, detail="Apenas arquivos WAV são suportados")
+            raise HTTPException(status_code=400, detail="Only WAV files are supported")
         
-        # Salva arquivo temporariamente
+        # Save the file temporarily
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             wav_path = tmp.name
             content = await file.read()
             tmp.write(content)
         
         try:
-            # Toca o áudio no Furby
+            # Play the audio on the Furby
             await CTRL.play_wav(wav_path)
             return {"ok": True, "filename": file.filename}
         finally:
-            # Limpa arquivo temporário
+            # Clean up the temporary file
             try:
                 os.unlink(wav_path)
             except:
@@ -1474,7 +1475,7 @@ async def api_play_audio(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except Exception as e:
-        LOG.add(f"[play-audio] erro: {e}")
+        LOG.add(f"[play-audio] error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/play-audio-path")
@@ -1483,35 +1484,35 @@ async def api_play_audio_path(wav_path: str):
         await CTRL.play_wav(wav_path)
         return {"ok": True, "path": wav_path}
     except Exception as e:
-        LOG.add(f"[play-audio-path] erro: {e}")
+        LOG.add(f"[play-audio-path] error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.post("/api/random-action")
 async def api_random_action():
-    """Dispara uma ação aleatória no Furby"""
+    """Fires a random action on the Furby"""
     try:
         await CTRL.random_action()
-        return {"ok": True, "message": "Ação aleatória disparada!"}
+        return {"ok": True, "message": "Random action fired!"}
     except Exception as e:
-        LOG.add(f"[random-action] erro: {e}")
+        LOG.add(f"[random-action] error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/action-scan/start")
 async def api_action_scan_start(body: ActionScanBody):
     try:
         ACTION_SCANNER.start(body.dict())
-        return {"ok": True, "message": "Scanner iniciado!"}
+        return {"ok": True, "message": "Scanner started!"}
     except Exception as e:
-        LOG.add(f"[action-scan] erro ao iniciar: {e}")
+        LOG.add(f"[action-scan] error starting: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.post("/api/action-scan/stop")
 async def api_action_scan_stop():
     try:
         ACTION_SCANNER.stop()
-        return {"ok": True, "message": "Solicitada parada do scanner"}
+        return {"ok": True, "message": "Scanner stop requested"}
     except Exception as e:
-        LOG.add(f"[action-scan] erro ao parar: {e}")
+        LOG.add(f"[action-scan] error stopping: {e}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/api/action-scan/status")
@@ -1520,27 +1521,27 @@ async def api_action_scan_status():
 
 @app.post("/api/wake-word/start")
 async def api_wake_word_start():
-    """Inicia o detector de wake word"""
+    """Starts the wake word detector"""
     try:
         WAKE_WORD_DETECTOR.start()
-        return {"ok": True, "message": "Detector de wake word iniciado"}
+        return {"ok": True, "message": "Wake word detector started"}
     except Exception as e:
-        LOG.add(f"[wake-word] erro ao iniciar: {e}")
+        LOG.add(f"[wake-word] error starting: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/wake-word/stop")
 async def api_wake_word_stop():
-    """Para o detector de wake word"""
+    """Stops the wake word detector"""
     try:
         WAKE_WORD_DETECTOR.stop()
-        return {"ok": True, "message": "Detector de wake word parado"}
+        return {"ok": True, "message": "Wake word detector stopped"}
     except Exception as e:
-        LOG.add(f"[wake-word] erro ao parar: {e}")
+        LOG.add(f"[wake-word] error stopping: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/wake-word/status")
 async def api_wake_word_status():
-    """Retorna o status do detector de wake word e OpenAI"""
+    """Returns the wake word detector and OpenAI status"""
     return {
         "running": WAKE_WORD_DETECTOR.running,
         "enabled": PORCUPINE_ENABLED,
@@ -1555,7 +1556,7 @@ async def api_wake_word_status():
 async def api_log():
     return {"lines": CTRL.device.__class__.__name__ + " | " + CTRL.mode, "log": LOG.dump()}
 
-# Página muito simples (HTML + JS) para controlar do navegador
+# Very simple page (HTML + JS) to control from the browser
 
 INDEX_HTML = """
 <!doctype html>
@@ -1583,10 +1584,10 @@ INDEX_HTML = """
 </head>
 <body>
   <h1>Furby Web <small>(PyFluff-ready)</small></h1>
-  <div id="mode" style="padding: 12px; background: #e0f2fe; border: 1px solid #0284c7; border-radius: 8px; margin: 16px 0; font-weight: 600; color: #0c4a6e;">Carregando modo...</div>
+  <div id="mode" style="padding: 12px; background: #e0f2fe; border: 1px solid #0284c7; border-radius: 8px; margin: 16px 0; font-weight: 600; color: #0c4a6e;">Loading mode...</div>
   <noscript>
     <div style="padding: 8px; background: #fee2e2; border: 1px solid #dc2626; border-radius: 4px; margin: 8px 0; font-size: 12px;">
-      JavaScript não está funcionando - habilite para usar o painel.
+      JavaScript is not working - enable it to use the panel.
     </div>
   </noscript>
 
@@ -1600,7 +1601,7 @@ INDEX_HTML = """
       <button id="reset" style="background: #fee2e2; border-color: #dc2626; color: #991b1b;">Reset</button>
     </div>
     <div style="font-size: 11px; color: #888; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee;">
-      <strong>Dica:</strong> Se o scan não encontrar o Furby, clique em "Reset" para desconectar e limpar o estado, depois faça scan novamente.
+      <strong>Tip:</strong> If the scan does not find the Furby, click "Reset" to disconnect and clear the state, then scan again.
     </div>
   </div>
 
@@ -1618,11 +1619,11 @@ INDEX_HTML = """
   <div class="card">
     <h3>3) Action</h3>
     <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-      <strong>Parâmetros:</strong><br/>
-      <strong>input:</strong> Tipo de ação (1=trigger, 2=set, etc.)<br/>
-      <strong>index:</strong> Índice da ação (0-255)<br/>
-      <strong>subindex:</strong> Sub-índice da ação (0-255)<br/>
-      <strong>specific:</strong> ID específico da ação (0-255)
+      <strong>Parameters:</strong><br/>
+      <strong>input:</strong> Action type (1=trigger, 2=set, etc.)<br/>
+      <strong>index:</strong> Action index (0-255)<br/>
+      <strong>subindex:</strong> Action sub-index (0-255)<br/>
+      <strong>specific:</strong> Specific action ID (0-255)
     </div>
     <div class="row" style="margin-bottom: 8px;">
       <label>input</label><input type="number" id="ainput" value="1" min="0" max="255"/>
@@ -1632,65 +1633,65 @@ INDEX_HTML = """
       <button id="sendAction">Send Action</button>
     </div>
     <div style="font-size: 11px; color: #888; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee;">
-      <strong>Valores comuns para testar:</strong><br/>
-      • input=1, index=1-10, subindex=0, specific=0 (ações básicas)<br/>
-      • input=1, index=20-30, subindex=0, specific=0 (efeitos sonoros)<br/>
-      • Experimente diferentes combinações para descobrir novas ações!
+      <strong>Common values to test:</strong><br/>
+      • input=1, index=1-10, subindex=0, specific=0 (basic actions)<br/>
+      • input=1, index=20-30, subindex=0, specific=0 (sound effects)<br/>
+      • Try different combinations to discover new actions!
     </div>
   </div>
 
   <div class="card">
     <h3>4) Play Audio</h3>
     <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-      <strong>Envie um arquivo WAV para tocar no Furby:</strong>
+      <strong>Send a WAV file to play on the Furby:</strong>
     </div>
     <div class="row">
       <input type="file" id="audioFile" accept=".wav" style="padding: 6px; border: 1px solid #ccc; border-radius: 4px;"/>
       <button id="playAudio">Play Audio</button>
     </div>
     <div style="font-size: 11px; color: #888; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee;">
-      <strong>Nota:</strong> Apenas arquivos WAV são suportados. O arquivo será convertido para o formato A1800 do Furby.
+      <strong>Note:</strong> Only WAV files are supported. The file will be converted to the Furby A1800 format.
     </div>
   </div>
 
   <div class="card">
     <h3>5) Random Action & Wake Word</h3>
     <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-      <strong>Dispare ações aleatórias (4 valores) manualmente ou por comando de voz:</strong><br/>
-      <span style="font-size: 11px; color: #888;">Gera valores aleatórios para: input, index, subindex, specific</span>
+      <strong>Fire random actions (4 values) manually or by voice command:</strong><br/>
+      <span style="font-size: 11px; color: #888;">Generates random values for: input, index, subindex, specific</span>
     </div>
     <div class="row" style="margin-bottom: 12px;">
-      <button id="randomAction" style="background: #dbeafe; border-color: #3b82f6; color: #1e40af; font-weight: 600;">🎲 Ação Aleatória</button>
+      <button id="randomAction" style="background: #dbeafe; border-color: #3b82f6; color: #1e40af; font-weight: 600;">🎲 Random Action</button>
     </div>
     <div style="border-top: 1px solid #eee; padding-top: 12px; margin-top: 12px;">
       <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-        <strong>Detector de Wake Word (Porcupine):</strong>
+        <strong>Wake Word Detector (Porcupine):</strong>
       </div>
       <div id="wakeWordStatus" style="padding: 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 4px; margin-bottom: 8px; font-size: 12px;">
-        Carregando status...
+        Loading status...
       </div>
       <div class="row">
-        <button id="startWakeWord" style="background: #d1fae5; border-color: #10b981; color: #065f46;">▶ Iniciar</button>
-        <button id="stopWakeWord" style="background: #fee2e2; border-color: #ef4444; color: #991b1b;">⏸ Parar</button>
+        <button id="startWakeWord" style="background: #d1fae5; border-color: #10b981; color: #065f46;">▶ Start</button>
+        <button id="stopWakeWord" style="background: #fee2e2; border-color: #ef4444; color: #991b1b;">⏸ Stop</button>
       </div>
     </div>
     <div style="font-size: 11px; color: #888; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee;">
-      <strong>🤖 Modo OpenAI:</strong> Se habilitado, fale a palavra-chave, faça sua pergunta, e o Furby responde pelo computador + faz uma ação aleatória!<br/>
-      <strong>🎲 Modo Simples:</strong> Se OpenAI desabilitado, apenas dispara ação aleatória no Furby.<br/><br/>
-      <strong>Configuração Wake Word:</strong><br/>
-      Configure PORCUPINE_ACCESS_KEY e PORCUPINE_ENABLED=true no .env<br/>
-      Obtenha em: <a href="https://console.picovoice.ai/" target="_blank">https://console.picovoice.ai/</a><br/><br/>
-      <strong>Configuração OpenAI (opcional):</strong><br/>
-      Configure OPENAI_API_KEY e OPENAI_ENABLED=true no .env<br/>
-      Obtenha em: <a href="https://platform.openai.com/api-keys" target="_blank">https://platform.openai.com/api-keys</a>
+      <strong>🤖 OpenAI Mode:</strong> If enabled, say the wake word, ask your question, and the Furby responds through the computer + performs a random action!<br/>
+      <strong>🎲 Simple Mode:</strong> If OpenAI is disabled, it just fires a random action on the Furby.<br/><br/>
+      <strong>Wake Word Setup:</strong><br/>
+      Set PORCUPINE_ACCESS_KEY and PORCUPINE_ENABLED=true in .env<br/>
+      Get it at: <a href="https://console.picovoice.ai/" target="_blank">https://console.picovoice.ai/</a><br/><br/>
+      <strong>OpenAI Setup (optional):</strong><br/>
+      Set OPENAI_API_KEY and OPENAI_ENABLED=true in .env<br/>
+      Get it at: <a href="https://platform.openai.com/api-keys" target="_blank">https://platform.openai.com/api-keys</a>
     </div>
   </div>
 
   <div class="card">
     <h3>6) Action Scanner (Beta)</h3>
     <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-      <strong>Descubra combinações sem som</strong> — varre inputs/index/subindex/specific e marca candidatos silenciosos.<br/>
-      Use com o Furby conectado e em ambiente silencioso.
+      <strong>Discover silent combinations</strong> — sweeps inputs/index/subindex/specific and marks silent candidates.<br/>
+      Use with the Furby connected in a quiet environment.
     </div>
     <div class="row" style="flex-wrap: wrap; gap: 6px;">
       <label>input</label><input type="number" id="scanInputStart" value="1" min="0" max="255"/>
@@ -1704,17 +1705,17 @@ INDEX_HTML = """
     </div>
     <div class="row" style="margin-top: 8px; flex-wrap: wrap; gap: 6px;">
       <label>Cooldown (s)</label><input type="number" id="scanCooldown" value="2.5" step="0.5"/>
-      <label>Silêncio?</label><input type="checkbox" id="scanSilence" checked/>
+      <label>Silence?</label><input type="checkbox" id="scanSilence" checked/>
       <label>Threshold</label><input type="number" id="scanThreshold" value="80" step="5"/>
-      <label>Janela (s)</label><input type="number" id="scanWindow" value="1.0" step="0.1"/>
-      <label>Retomar estado salvo?</label><input type="checkbox" id="scanResume"/>
+      <label>Window (s)</label><input type="number" id="scanWindow" value="1.0" step="0.1"/>
+      <label>Resume saved state?</label><input type="checkbox" id="scanResume"/>
     </div>
     <div class="row" style="margin-top: 8px;">
-      <button id="startActionScan" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">▶ Iniciar Varredura</button>
-      <button id="stopActionScan" style="background:#fee2e2;border-color:#ef4444;color:#991b1b;">⏹ Parar</button>
+      <button id="startActionScan" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">▶ Start Sweep</button>
+      <button id="stopActionScan" style="background:#fee2e2;border-color:#ef4444;color:#991b1b;">⏹ Stop</button>
     </div>
     <div id="actionScanStatus" style="font-size:12px;margin-top:8px; background:#f3f4f6;padding:8px;border-radius:6px;border:1px solid #e5e7eb;">
-      Status: aguardando...
+      Status: waiting...
     </div>
   </div>
 
@@ -1729,25 +1730,25 @@ async function refreshMode(){
     console.log('Chamando /api/mode...');
     const res = await fetch('/api/mode');
     const j = await res.json();
-    console.log('Resposta:', j);
+    console.log('Response:', j);
     let modeText = 'Mode: ' + j.mode;
     if (j.preferredAddress) {
       modeText += ' | Preferred=' + j.preferredAddress;
     }
     
-    // Adiciona status OpenAI
+    // Add OpenAI status
     if (j.openai_enabled && j.has_openai_key) {
-      modeText += ' | 🤖 OpenAI: ATIVO';
+      modeText += ' | 🤖 OpenAI: ACTIVE';
     } else if (!j.has_openai_key) {
-      modeText += ' | ⚠️ OpenAI: SEM API KEY';
+      modeText += ' | ⚠️ OpenAI: NO API KEY';
     } else if (!j.openai_enabled) {
-      modeText += ' | ⚠️ OpenAI: DESABILITADO';
+      modeText += ' | ⚠️ OpenAI: DISABLED';
     }
     
     document.getElementById('mode').innerText = modeText;
   } catch(e) {
-    console.error('Erro ao carregar modo:', e);
-    document.getElementById('mode').innerText = 'Erro ao carregar modo: ' + e.message;
+    console.error('Error loading mode:', e);
+    document.getElementById('mode').innerText = 'Error loading mode: ' + e.message;
   }
 }
 async function scan(){
@@ -1757,17 +1758,17 @@ async function scan(){
   try {
     btn.disabled = true;
     btn.innerText = 'Scanning...';
-    sel.innerHTML = '<option>Procurando dispositivos...</option>';
+    sel.innerHTML = '<option>Looking for devices...</option>';
     
-    console.log('Iniciando scan...');
+    console.log('Starting scan...');
     const res = await fetch('/api/scan');
     
     if (!res.ok) {
-      throw new Error('Erro HTTP: ' + res.status);
+      throw new Error('HTTP error: ' + res.status);
     }
     
     const j = await res.json();
-    console.log('Dispositivos encontrados:', j.devices);
+    console.log('Devices found:', j.devices);
     
     sel.innerHTML = '';
     
@@ -1778,15 +1779,15 @@ async function scan(){
         opt.text = d.name + ' (' + d.address + ')';
         sel.appendChild(opt);
       });
-      alert('Encontrados ' + j.devices.length + ' dispositivo(s)');
+      alert('Found ' + j.devices.length + ' device(s)');
     } else {
-      sel.innerHTML = '<option>Nenhum dispositivo encontrado</option>';
-      alert('Nenhum Furby encontrado. Verifique se está ligado e próximo ao computador.');
+      sel.innerHTML = '<option>No devices found</option>';
+      alert('No Furby found. Check that it is on and near the computer.');
     }
   } catch(e) {
-    console.error('Erro no scan:', e);
-    sel.innerHTML = '<option>Erro ao fazer scan</option>';
-    alert('Erro ao fazer scan: ' + e.message);
+    console.error('Scan error:', e);
+    sel.innerHTML = '<option>Scan failed</option>';
+    alert('Scan failed: ' + e.message);
   } finally {
     btn.disabled = false;
     btn.innerText = 'Scan';
@@ -1813,13 +1814,13 @@ async function reset(){
     const j = await res.json();
     
     if (res.ok) {
-      alert('Estado resetado com sucesso! Agora você pode fazer scan novamente.');
+      alert('State reset successfully! You can scan again now.');
     } else {
-      throw new Error(j.detail || 'Erro ao resetar');
+      throw new Error(j.detail || 'Reset failed');
     }
   } catch(e) {
-    console.error('Erro ao resetar:', e);
-    alert('Erro ao resetar: ' + e.message);
+    console.error('Reset error:', e);
+    alert('Reset failed: ' + e.message);
   } finally {
     const btn = document.getElementById('reset');
     btn.disabled = false;
@@ -1847,20 +1848,20 @@ async function playAudio(){
   const btn = document.getElementById('playAudio');
   
   if (!fileInput.files || fileInput.files.length === 0) {
-    alert('Por favor, selecione um arquivo WAV');
+    alert('Please select a WAV file');
     return;
   }
   
   const file = fileInput.files[0];
   
   if (!file.name.toLowerCase().endsWith('.wav')) {
-    alert('Apenas arquivos WAV são suportados');
+    alert('Only WAV files are supported');
     return;
   }
   
   try {
     btn.disabled = true;
-    btn.innerText = 'Enviando...';
+    btn.innerText = 'Sending...';
     
     const formData = new FormData();
     formData.append('file', file);
@@ -1872,14 +1873,14 @@ async function playAudio(){
     
     if (!res.ok) {
       const error = await res.json();
-      throw new Error(error.detail || 'Erro ao tocar áudio');
+      throw new Error(error.detail || 'Error playing audio');
     }
     
     const result = await res.json();
-    alert('Áudio enviado com sucesso!');
+    alert('Audio sent successfully!');
   } catch(e) {
-    console.error('Erro ao tocar áudio:', e);
-    alert('Erro ao tocar áudio: ' + e.message);
+    console.error('Error playing audio:', e);
+    alert('Error playing audio: ' + e.message);
   } finally {
     btn.disabled = false;
     btn.innerText = 'Play Audio';
@@ -1891,22 +1892,22 @@ async function randomAction(){
   
   try {
     btn.disabled = true;
-    btn.innerText = '🎲 Disparando...';
+    btn.innerText = '🎲 Firing...';
     
     const res = await fetch('/api/random-action', {method: 'POST'});
     
     if (!res.ok) {
       const error = await res.json();
-      throw new Error(error.detail || 'Erro ao disparar ação aleatória');
+      throw new Error(error.detail || 'Error firing random action');
     }
     
     await log();
   } catch(e) {
-    console.error('Erro ao disparar ação aleatória:', e);
-    alert('Erro: ' + e.message);
+    console.error('Error firing random action:', e);
+    alert('Error: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = '🎲 Ação Aleatória';
+    btn.innerText = '🎲 Random Action';
   }
 }
 async function refreshWakeWordStatus(){
@@ -1918,28 +1919,28 @@ async function refreshWakeWordStatus(){
     let statusText = '';
     
     if (!status.enabled) {
-      statusText = '⚠️ Detector desabilitado (configure PORCUPINE_ENABLED=true no .env)';
+      statusText = '⚠️ Detector disabled (set PORCUPINE_ENABLED=true in .env)';
     } else if (!status.has_access_key) {
-      statusText = '⚠️ Access key não configurada (configure PORCUPINE_ACCESS_KEY no .env)';
+      statusText = '⚠️ Access key not configured (set PORCUPINE_ACCESS_KEY in .env)';
     } else if (status.running) {
-      const mode = status.openai_enabled && status.has_openai_key ? '🤖 MODO OPENAI' : '🎲 MODO SIMPLES';
-      statusText = '✅ Detector ATIVO - ' + mode + ' - Palavra: "' + status.keyword + '"';
+      const mode = status.openai_enabled && status.has_openai_key ? '🤖 OPENAI MODE' : '🎲 SIMPLE MODE';
+      statusText = '✅ Detector ACTIVE - ' + mode + ' - Word: "' + status.keyword + '"';
       if (status.openai_enabled && status.has_openai_key) {
-        statusText += ' (gravar ' + status.conversation_timeout + 's)';
+        statusText += ' (record ' + status.conversation_timeout + 's)';
       }
       statusDiv.style.background = '#d1fae5';
       statusDiv.style.borderColor = '#10b981';
     } else {
-      const mode = status.openai_enabled && status.has_openai_key ? '🤖 MODO OPENAI' : '🎲 MODO SIMPLES';
-      statusText = '⏸ Detector parado - ' + mode + ' - Palavra: "' + status.keyword + '"';
+      const mode = status.openai_enabled && status.has_openai_key ? '🤖 OPENAI MODE' : '🎲 SIMPLE MODE';
+      statusText = '⏸ Detector stopped - ' + mode + ' - Word: "' + status.keyword + '"';
       statusDiv.style.background = '#f3f4f6';
       statusDiv.style.borderColor = '#d1d5db';
     }
     
     statusDiv.innerText = statusText;
   } catch(e) {
-    console.error('Erro ao obter status:', e);
-    document.getElementById('wakeWordStatus').innerText = '❌ Erro ao obter status';
+    console.error('Error getting status:', e);
+    document.getElementById('wakeWordStatus').innerText = '❌ Error getting status';
   }
 }
 async function startWakeWord(){
@@ -1947,23 +1948,23 @@ async function startWakeWord(){
   
   try {
     btn.disabled = true;
-    btn.innerText = 'Iniciando...';
+    btn.innerText = 'Starting...';
     
     const res = await fetch('/api/wake-word/start', {method: 'POST'});
     
     if (!res.ok) {
       const error = await res.json();
-      throw new Error(error.detail || 'Erro ao iniciar detector');
+      throw new Error(error.detail || 'Error starting detector');
     }
     
     await refreshWakeWordStatus();
     await log();
   } catch(e) {
-    console.error('Erro ao iniciar detector:', e);
-    alert('Erro ao iniciar: ' + e.message);
+    console.error('Error starting detector:', e);
+    alert('Error starting: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = '▶ Iniciar';
+    btn.innerText = '▶ Start';
   }
 }
 async function stopWakeWord(){
@@ -1971,23 +1972,23 @@ async function stopWakeWord(){
   
   try {
     btn.disabled = true;
-    btn.innerText = 'Parando...';
+    btn.innerText = 'Stopping...';
     
     const res = await fetch('/api/wake-word/stop', {method: 'POST'});
     
     if (!res.ok) {
       const error = await res.json();
-      throw new Error(error.detail || 'Erro ao parar detector');
+      throw new Error(error.detail || 'Error stopping detector');
     }
     
     await refreshWakeWordStatus();
     await log();
   } catch(e) {
-    console.error('Erro ao parar detector:', e);
-    alert('Erro ao parar: ' + e.message);
+    console.error('Error stopping detector:', e);
+    alert('Error stopping: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = '⏸ Parar';
+    btn.innerText = '⏸ Stop';
   }
 }
 
@@ -2015,7 +2016,7 @@ async function startActionScan(){
     });
     await refreshActionScanStatus();
   } catch(e) {
-    alert('Erro ao iniciar scan: ' + e.message);
+    alert('Error starting scan: ' + e.message);
   }
 }
 
@@ -2024,7 +2025,7 @@ async function stopActionScan(){
     await fetch('/api/action-scan/stop', {method:'POST'});
     await refreshActionScanStatus();
   } catch(e) {
-    alert('Erro ao parar scan: ' + e.message);
+    alert('Error stopping scan: ' + e.message);
   }
 }
 
@@ -2034,31 +2035,31 @@ async function refreshActionScanStatus(){
     const status = await res.json();
     const div = document.getElementById('actionScanStatus');
     let text = '';
-    text += status.running ? '🟢 Rodando\\n' : '⚪ Parado\\n';
+    text += status.running ? '🟢 Running\\n' : '⚪ Stopped\\n';
     if (status.current) {
-      text += `Atual: input=${status.current.input}, index=${status.current.index}, sub=${status.current.subindex}, spec=${status.current.specific}\\n`;
+      text += `Current: input=${status.current.input}, index=${status.current.index}, sub=${status.current.subindex}, spec=${status.current.specific}\\n`;
     }
-    text += `Processados: ${status.processed || 0}\\n`;
+    text += `Processed: ${status.processed || 0}\\n`;
     if (status.lastVolume) {
-      text += `Último volume médio: ${status.lastVolume.toFixed(1)}\\n`;
+      text += `Last average volume: ${status.lastVolume.toFixed(1)}\\n`;
     }
     if (status.settings) {
       text += `Cooldown: ${status.settings.cooldown || '-'}s | Threshold: ${status.settings.silence_threshold || '-'}`;
-      text += status.settings.silence_check ? ' (monitorando silêncio)\\n' : ' (sem silêncio)\\n';
+      text += status.settings.silence_check ? ' (monitoring silence)\\n' : ' (no silence check)\\n';
     }
     if (status.silentCandidates && status.silentCandidates.length) {
-      text += 'Últimos silenciosos:\\n';
+      text += 'Latest silent ones:\\n';
       status.silentCandidates.slice(-5).forEach(c => {
         text += `• in=${c.input}, idx=${c.index}, sub=${c.subindex}, spec=${c.specific} ${c.notes ? '('+c.notes+')' : ''}\\n`;
       });
     } else {
-      text += 'Nenhum candidato silencioso registrado ainda.\\n';
+      text += 'No silent candidates recorded yet.\\n';
     }
-    text += `Estado salvo em: ${status.stateFile}\\nResultados em: ${status.resultsFile}`;
+    text += `State saved in: ${status.stateFile}\\nResults in: ${status.resultsFile}`;
     div.innerText = text;
   } catch(e) {
     console.error(e);
-    document.getElementById('actionScanStatus').innerText = 'Erro ao carregar status: ' + e.message;
+    document.getElementById('actionScanStatus').innerText = 'Error loading status: ' + e.message;
   }
 }
 async function log(){
@@ -2069,24 +2070,24 @@ async function log(){
     var newline = String.fromCharCode(10);
     div.innerText = j.log.join(newline);
   } else {
-    div.innerText = 'Nenhum log disponível';
+    div.innerText = 'No log available';
   }
   div.scrollTop = div.scrollHeight;
 }
 
-// Inicializar - múltiplas tentativas para garantir que execute
+// Initialize - multiple attempts to make sure it runs
 function initApp() {
   try {
-    console.log('Inicializando app...');
+    console.log('Initializing app...');
     refreshMode();
     refreshWakeWordStatus();
     
     var scanBtn = document.getElementById('scan');
     if (scanBtn) {
       scanBtn.onclick = scan;
-      console.log('Botão scan configurado');
+      console.log('Scan button configured');
     } else {
-      console.error('Botão scan não encontrado!');
+      console.error('Scan button not found!');
     }
     
     var connectBtn = document.getElementById('connect');
@@ -2125,32 +2126,32 @@ function initApp() {
     setInterval(refreshWakeWordStatus, 3000);
     setInterval(refreshActionScanStatus, 5000);
     refreshActionScanStatus();
-    console.log('App inicializado com sucesso');
+    console.log('App initialized successfully');
   } catch(e) {
-    console.error('Erro ao inicializar app:', e);
+    console.error('Error initializing app:', e);
     setTimeout(initApp, 100);
   }
 }
 
-// Tentar inicializar imediatamente
+// Try to initialize immediately
 try {
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    console.log('Página já carregada, inicializando...');
+    console.log('Page already loaded, initializing...');
     initApp();
   } else {
-    console.log('Aguardando DOMContentLoaded...');
+    console.log('Waiting for DOMContentLoaded...');
     document.addEventListener('DOMContentLoaded', function() {
-      console.log('DOMContentLoaded disparado');
+      console.log('DOMContentLoaded fired');
       initApp();
     });
-    // Fallback caso DOMContentLoaded não dispare
+    // Fallback in case DOMContentLoaded never fires
     setTimeout(function() {
-      console.log('Timeout fallback executando...');
+      console.log('Timeout fallback running...');
       initApp();
     }, 1000);
   }
 } catch(e) {
-  console.error('Erro crítico:', e);
+  console.error('Critical error:', e);
 }
 </script>
 </body>
@@ -2159,16 +2160,16 @@ try {
 
 @app.on_event("startup")
 async def startup_event():
-    """Inicia o auto-connect quando o app inicia"""
+    """Starts auto-connect when the app starts"""
     AUTO_CONNECT_MANAGER.start()
-    # Se já estiver conectado quando o app inicia, inicia o wake word detector
+    # If already connected when the app starts, start the wake word detector
     if CTRL.device.connected:
-        LOG.add("[startup] Furby já está conectado. Iniciando wake word detector...")
+        LOG.add("[startup] Furby is already connected. Starting wake word detector...")
         WAKE_WORD_DETECTOR.start()
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    """Para o auto-connect quando o app encerra"""
+    """Stops auto-connect when the app shuts down"""
     AUTO_CONNECT_MANAGER.stop()
 
 @app.get("/")

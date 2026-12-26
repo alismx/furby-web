@@ -1,133 +1,131 @@
 # Changelog
 
-## [Nova Funcionalidade] Wake Word Detection & Random Actions
+## [New Feature] Wake Word Detection & Random Actions
 
-### 🎉 O que foi adicionado:
+### 🎉 What was added:
 
-#### 1. **Detecção de Wake Word (Porcupine)**
-- ✅ Integração completa com `pvporcupine`
-- ✅ Suporte para palavras-chave built-in (alexa, jarvis, computer, etc)
-- ✅ Suporte para modelos customizados (.ppn)
-- ✅ Execução em thread separada (não bloqueia a aplicação)
-- ✅ Acesso ao microfone via PyAudio
+#### 1. **Wake Word Detection (Porcupine)**
+- ✅ Full integration with `pvporcupine`
+- ✅ Support for built-in wake words (alexa, jarvis, computer, etc)
+- ✅ Support for custom models (.ppn)
+- ✅ Runs in a separate thread (does not block the application)
+- ✅ Microphone access via PyAudio
 
-#### 2. **Sistema de Ações Aleatórias**
-- ✅ Método `random_action()` no Controller
-- ✅ Lista curada de ~90 ações divertidas do Furby
-- ✅ Categorias: pets, tickles, hugs, farts/burps, conversation, singing, dancing, etc
-- ✅ Escolhe aleatoriamente da lista de ações conhecidas
-- ✅ Funciona tanto em modo simulado quanto real
-- ✅ Foco em variações de ações sem mudar cor da antena
+#### 2. **Random Actions System**
+- ✅ `random_action()` method on the Controller
+- ✅ Curated list of ~90 fun Furby actions
+- ✅ Categories: pets, tickles, hugs, farts/burps, conversation, singing, dancing, etc
+- ✅ Picks randomly from the list of known actions
+- ✅ Works in both simulated and real modes
+- ✅ Focus on action variations without changing antenna color
 
 #### 3. **API Endpoints**
-Novos endpoints adicionados:
-- `POST /api/random-action` - Dispara uma ação aleatória
-- `POST /api/wake-word/start` - Inicia o detector de wake word
-- `POST /api/wake-word/stop` - Para o detector de wake word
-- `GET /api/wake-word/status` - Retorna status do detector
+New endpoints added:
+- `POST /api/random-action` - Fires a random action
+- `POST /api/wake-word/start` - Starts the wake word detector
+- `POST /api/wake-word/stop` - Stops the wake word detector
+- `GET /api/wake-word/status` - Returns detector status
 
-#### 4. **Interface Web**
-- ✅ Nova seção "5) Random Action & Wake Word"
-- ✅ Botão "🎲 Ação Aleatória" para teste manual
-- ✅ Controles para iniciar/parar detector
-- ✅ Indicador de status em tempo real
-- ✅ Atualização automática do status a cada 3 segundos
+#### 4. **Web Interface**
+- ✅ New section "5) Random Action & Wake Word"
+- ✅ "🎲 Random Action" button for manual testing
+- ✅ Controls to start/stop the detector
+- ✅ Real-time status indicator
+- ✅ Automatic status refresh every 3 seconds
 
-#### 5. **Configuração via Variáveis de Ambiente**
-Novas variáveis no `.env`:
+#### 5. **Configuration via Environment Variables**
+New variables in `.env`:
 ```env
-PORCUPINE_ENABLED=false          # Habilita/desabilita o detector
-PORCUPINE_ACCESS_KEY=            # Access key do Picovoice
-PORCUPINE_KEYWORD=alexa          # Palavra-chave a ser detectada
+PORCUPINE_ENABLED=false          # Enable/disable the detector
+PORCUPINE_ACCESS_KEY=            # Picovoice access key
+PORCUPINE_KEYWORD=alexa          # Wake word to detect
 ```
 
-#### 6. **Documentação**
-- ✅ `WAKE_WORD_SETUP.md` - Guia completo de configuração
-- ✅ README atualizado com instruções de uso
-- ✅ Exemplos de configuração
+#### 6. **Documentation**
+- ✅ `WAKE_WORD_SETUP.md` - Complete setup guide
+- ✅ README updated with usage instructions
+- ✅ Configuration examples
 
-### 📦 Novas Dependências
+### 📦 New Dependencies
 
 ```txt
 pvporcupine>=3.0.0   # Wake word detection
-pyaudio>=0.2.13      # Captura de áudio do microfone
+pyaudio>=0.2.13      # Microphone audio capture
 ```
 
-### 🔧 Arquivos Modificados
+### 🔧 Modified Files
 
 1. **requirements.txt**
-   - Adicionado `pvporcupine` e `pyaudio`
+   - Added `pvporcupine` and `pyaudio`
 
 2. **app.py**
    - Imports: `random`, `threading`
-   - Nova classe: `WakeWordDetector`
-   - Método novo: `Controller.random_action()`
-   - 4 novos endpoints API
-   - Interface web atualizada com nova seção
-   - 4 novas funções JavaScript
+   - New class: `WakeWordDetector`
+   - New method: `Controller.random_action()`
+   - 4 new API endpoints
+   - Web interface updated with the new section
+   - 4 new JavaScript functions
 
 3. **README.md**
-   - Seção sobre Wake Word Detection
-   - Lista atualizada de funcionalidades
-   - Componentes principais atualizados
+   - Section on Wake Word Detection
+   - Updated feature list
+   - Main components updated
 
-### 🎯 Como Usar
+### 🎯 How to Use
 
-#### Modo 1: Testar Ação Aleatória (sem wake word)
-1. Acesse http://localhost:8000
-2. Conecte-se ao Furby
-3. Clique em "🎲 Ação Aleatória"
+#### Mode 1: Test a Random Action (no wake word)
+1. Open http://localhost:8000
+2. Connect to the Furby
+3. Click "🎲 Random Action"
 
-#### Modo 2: Usar Wake Word Detection
-1. Configure `PORCUPINE_ACCESS_KEY` no `.env`
-2. Defina `PORCUPINE_ENABLED=true`
-3. Reinicie o servidor
-4. Clique em "▶ Iniciar" na seção Wake Word
-5. Fale a palavra-chave configurada!
+#### Mode 2: Use Wake Word Detection
+1. Set `PORCUPINE_ACCESS_KEY` in `.env`
+2. Set `PORCUPINE_ENABLED=true`
+3. Restart the server
+4. Click "▶ Start" in the Wake Word section
+5. Say the configured wake word!
 
-### 🐛 Tratamento de Erros
+### 🐛 Error Handling
 
-- ✅ Verifica se bibliotecas estão instaladas
-- ✅ Valida access key antes de iniciar
-- ✅ Mensagens de erro claras no log
-- ✅ Graceful degradation (continua funcionando sem wake word)
-- ✅ Cleanup automático de recursos (audio stream, porcupine)
+- ✅ Checks that libraries are installed
+- ✅ Validates the access key before starting
+- ✅ Clear error messages in the log
+- ✅ Graceful degradation (keeps working without wake word)
+- ✅ Automatic resource cleanup (audio stream, porcupine)
 
-### 🔒 Privacidade
+### 🔒 Privacy
 
-- Todo processamento é **local** (on-device)
-- Nenhum áudio é enviado para servidores externos
-- Access key é usada apenas para inicializar o modelo local
+- All processing is **local** (on-device)
+- No audio is sent to external servers
+- The access key is used only to initialize the local model
 
-### 📊 Compatibilidade
+### 📊 Compatibility
 
-Testado em:
+Tested on:
 - ✅ macOS (ARM64)
-- ⚠️ Linux (requer instalação de portaudio)
-- ⚠️ Windows (requer instalação especial do PyAudio)
+- ⚠️ Linux (requires portaudio installation)
+- ⚠️ Windows (requires a special PyAudio installation)
 
-### 🚀 Próximos Passos (Sugestões)
+### 🚀 Next Steps (Suggestions)
 
-- [ ] Suporte para múltiplas palavras-chave
-- [ ] Configuração de sensibilidade
-- [ ] Histórico de ações aleatórias
-- [ ] Presets de ações aleatórias customizáveis
-- [ ] Integração com outros comandos de voz
+- [ ] Support for multiple wake words
+- [ ] Sensitivity configuration
+- [ ] Random action history
+- [ ] Customizable random action presets
+- [ ] Integration with other voice commands
 
-### 📝 Notas Técnicas
+### 📝 Technical Notes
 
 **Threading:**
-- O detector roda em uma thread daemon separada
-- Usa `asyncio.new_event_loop()` para executar ações assíncronas da thread
+- The detector runs in a separate daemon thread
+- Uses `asyncio.new_event_loop()` to run async actions from the thread
 
 **Performance:**
-- O detector tem overhead mínimo
-- Não afeta a performance da aplicação web
-- Processamento de áudio otimizado pelo Porcupine
+- The detector has minimal overhead
+- Does not affect web application performance
+- Audio processing optimized by Porcupine
 
-**Limitações:**
-- Plano gratuito do Picovoice tem limites de uso (generosos)
-- Palavras customizadas requerem treinamento no console
-- PyAudio pode ter problemas de instalação em alguns sistemas
-
-
+**Limitations:**
+- The Picovoice free plan has usage limits (generous)
+- Custom words require training in the console
+- PyAudio can have installation problems on some systems
